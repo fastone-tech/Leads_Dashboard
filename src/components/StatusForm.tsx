@@ -3,7 +3,6 @@
 import { useEffect, useRef, useState } from "react";
 import { useRouter } from "next/navigation";
 import type { LeadStatus } from "@/lib/types";
-import ConfirmDialog from "./ConfirmDialog";
 import RoundedSelect from "./RoundedSelect";
 
 const labels: Record<LeadStatus, string> = {
@@ -23,8 +22,6 @@ export default function StatusForm({ id, status }: { id: string; status: LeadSta
   const [busy, setBusy] = useState(false);
   const [success, setSuccess] = useState<{ text: string; token: number } | null>(null);
   const [error, setError] = useState("");
-  const [confirmDelete, setConfirmDelete] = useState(false);
-  const [deleting, setDeleting] = useState(false);
   const timer = useRef<number | undefined>(undefined);
 
   useEffect(() => () => window.clearTimeout(timer.current), []);
@@ -59,22 +56,6 @@ export default function StatusForm({ id, status }: { id: string; status: LeadSta
     }
   }
 
-  async function remove() {
-    setDeleting(true);
-    setError("");
-    try {
-      const response = await fetch(`/api/admin/leads/${id}`, { method: "DELETE" });
-      const data = await response.json().catch(() => ({}));
-      if (!response.ok) throw new Error(data.message || "The lead could not be deleted.");
-      router.push("/");
-      router.refresh();
-    } catch (deleteError) {
-      setError(deleteError instanceof Error ? deleteError.message : "The lead could not be deleted.");
-      setDeleting(false);
-      setConfirmDelete(false);
-    }
-  }
-
   return (
     <div className="stack">
       <div className="field">
@@ -84,7 +65,7 @@ export default function StatusForm({ id, status }: { id: string; status: LeadSta
             value={value}
             label="Status"
             variant="pill"
-            disabled={busy || deleting}
+            disabled={busy}
             success={success?.text}
             successKey={success?.token}
             options={[
@@ -94,29 +75,12 @@ export default function StatusForm({ id, status }: { id: string; status: LeadSta
             ]}
             onChange={(next) => void save(next)}
           />
-          {value === "closed" && (
-            <button className="lead-delete" type="button" onClick={() => setConfirmDelete(true)} disabled={deleting}>
-              Delete
-            </button>
-          )}
         </div>
       </div>
       {error && (
         <p className="alert alert-error" role="alert">
           {error}
         </p>
-      )}
-      {confirmDelete && (
-        <ConfirmDialog
-          title="Delete this lead?"
-          message="This lead will be permanently deleted. This cannot be undone."
-          confirmLabel="Delete permanently"
-          busy={deleting}
-          onCancel={() => {
-            if (!deleting) setConfirmDelete(false);
-          }}
-          onConfirm={() => void remove()}
-        />
       )}
     </div>
   );

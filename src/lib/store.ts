@@ -120,25 +120,6 @@ export async function updateLeadStatus(id: string, status: LeadStatus): Promise<
   return data ? mapLead(data as LeadRow) : null;
 }
 
-export async function deleteLead(id: string): Promise<Lead | null> {
-  if (localEnabled()) return local.localDeleteLead(id);
-  const current = await getLead(id);
-  if (!current) return null;
-  if (current.status !== "closed") {
-    throw new Error("Only closed leads can be deleted.");
-  }
-  const supabase = await createUserClient();
-  const { data, error } = await supabase
-    .from("inquiry_leads")
-    .delete()
-    .eq("id", id)
-    .eq("status", "closed")
-    .select("*")
-    .maybeSingle();
-  if (error) throw new Error(error.message);
-  return data ? mapLead(data as LeadRow) : null;
-}
-
 export async function getSettings(): Promise<NotificationSettings> {
   if (localEnabled()) return local.localGetSettings();
   const supabase = createServiceClient();

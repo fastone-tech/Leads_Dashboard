@@ -4,7 +4,6 @@ import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useEffect, useMemo, useRef, useState } from "react";
 import type { Lead, LeadStatus } from "@/lib/types";
-import ConfirmDialog from "./ConfirmDialog";
 import RoundedSelect from "./RoundedSelect";
 import { useLeadSearch } from "./LeadSearch";
 
@@ -119,8 +118,6 @@ export default function LeadBoard({ leads: initialLeads }: { leads: Lead[] }) {
   const [drag, setDrag] = useState<DragState | null>(null);
   const [over, setOver] = useState<LeadStatus | null>(null);
   const [error, setError] = useState("");
-  const [pendingDelete, setPendingDelete] = useState<Lead | null>(null);
-  const [deleting, setDeleting] = useState(false);
   const press = useRef<PressState | null>(null);
   const dragState = useRef<DragState | null>(null);
   const overState = useRef<LeadStatus | null>(null);
@@ -171,24 +168,6 @@ export default function LeadBoard({ leads: initialLeads }: { leads: Lead[] }) {
     } catch (moveError) {
       setLeads(previous);
       setError(moveError instanceof Error ? moveError.message : "The lead could not be moved.");
-    }
-  }
-
-  async function deleteLead() {
-    if (!pendingDelete) return;
-    setDeleting(true);
-    setError("");
-    try {
-      const response = await fetch(`/api/admin/leads/${pendingDelete.id}`, { method: "DELETE" });
-      const data = await response.json().catch(() => ({}));
-      if (!response.ok) throw new Error(data.message || "The lead could not be deleted.");
-      setLeads((items) => items.filter((lead) => lead.id !== pendingDelete.id));
-      setPendingDelete(null);
-      router.refresh();
-    } catch (deleteError) {
-      setError(deleteError instanceof Error ? deleteError.message : "The lead could not be deleted.");
-    } finally {
-      setDeleting(false);
     }
   }
 
@@ -412,19 +391,6 @@ export default function LeadBoard({ leads: initialLeads }: { leads: Lead[] }) {
                             }
                             successKey={moved[lead.id]?.token}
                           />
-                          {lead.status === "closed" && (
-                            <button
-                              className="lead-delete"
-                              type="button"
-                              onClick={(event) => {
-                                event.stopPropagation();
-                                setPendingDelete(lead);
-                              }}
-                              onPointerDown={(event) => event.stopPropagation()}
-                            >
-                              Delete
-                            </button>
-                          )}
                         </CardFooter>
                       </div>
                     </article>
@@ -451,19 +417,6 @@ export default function LeadBoard({ leads: initialLeads }: { leads: Lead[] }) {
         >
           <CardBody lead={draggedLead} />
         </div>
-      )}
-
-      {pendingDelete && (
-        <ConfirmDialog
-          title="Delete this lead?"
-          message={`${pendingDelete.firstName} ${pendingDelete.lastName} will be permanently deleted. This cannot be undone.`}
-          confirmLabel="Delete permanently"
-          busy={deleting}
-          onCancel={() => {
-            if (!deleting) setPendingDelete(null);
-          }}
-          onConfirm={() => void deleteLead()}
-        />
       )}
     </div>
   );
