@@ -113,19 +113,6 @@ export async function localUpdateLeadStatus(id: string, status: LeadStatus): Pro
   });
 }
 
-export async function localDeleteLead(id: string): Promise<Lead | null> {
-  return withDb((db) => {
-    const lead = db.leads.find((item) => item.id === id);
-    if (!lead) return null;
-    if (lead.status !== "closed") {
-      throw new Error("Only closed leads can be deleted.");
-    }
-    db.leads = db.leads.filter((item) => item.id !== id);
-    db.logs = db.logs.map((log) => (log.leadId === id ? { ...log, leadId: null } : log));
-    return lead;
-  });
-}
-
 export async function localGetSettings(): Promise<NotificationSettings> {
   return withDb((db) => normalizeSettings(db.settings));
 }

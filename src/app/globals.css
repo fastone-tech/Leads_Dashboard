@@ -1,9 +1,12 @@
 :root {
   --bg: #f4f5f9;
   --surface: #ffffff;
+  --surface-2: #fafbfc;
+  --surface-3: #eceef3;
   --line: #e3e6ee;
   --ink: #12142a;
   --muted: #62687a;
+  --body: #43485a;
   --brand: #3533cd;
   --brand-soft: #ececfb;
   --danger: #b42318;
@@ -14,6 +17,40 @@
   --warn-soft: #fffaeb;
   --radius: 14px;
   --shadow: 0 8px 24px rgba(18, 20, 42, 0.06);
+  --topbar: rgba(255, 255, 255, 0.92);
+  --overlay: rgba(18, 20, 42, 0.28);
+  --chip: #f1f2f5;
+  --chip-ink: #4b5162;
+  --input: #ffffff;
+  --hover: #fafaff;
+  color-scheme: light;
+}
+
+html[data-theme="dark"] {
+  --bg: #101218;
+  --surface: #181b24;
+  --surface-2: #1e2230;
+  --surface-3: #151821;
+  --line: #2c3142;
+  --ink: #eef0f6;
+  --muted: #9aa1b5;
+  --body: #c5cad8;
+  --brand: #8b89f0;
+  --brand-soft: #26264a;
+  --danger: #f97066;
+  --danger-soft: #3a1d1c;
+  --ok: #3dd68c;
+  --ok-soft: #163528;
+  --warn: #f5b544;
+  --warn-soft: #3a2c14;
+  --shadow: 0 8px 24px rgba(0, 0, 0, 0.28);
+  --topbar: rgba(16, 18, 24, 0.92);
+  --overlay: rgba(0, 0, 0, 0.55);
+  --chip: #262a38;
+  --chip-ink: #c5cad8;
+  --input: #1e2230;
+  --hover: #222636;
+  color-scheme: dark;
 }
 
 * {
@@ -121,7 +158,7 @@ button:disabled {
 }
 
 .content {
-  padding: 36px 40px 56px;
+  padding: 36px 40px 96px;
   min-width: 0;
 }
 
@@ -193,7 +230,7 @@ button:disabled {
   border: 1px solid var(--line);
   border-radius: 10px;
   padding: 10px 12px;
-  background: #fff;
+  background: var(--input);
   color: var(--ink);
 }
 
@@ -233,7 +270,7 @@ th {
 }
 
 tbody tr:hover {
-  background: #fafaff;
+  background: var(--hover);
 }
 
 td strong {
@@ -269,8 +306,8 @@ td .sub {
 
 .badge-closed,
 .badge-skipped {
-  background: #f1f2f5;
-  color: #4b5162;
+  background: var(--chip);
+  color: var(--chip-ink);
 }
 
 .badge-sent {
@@ -337,7 +374,7 @@ td .sub {
 }
 
 .btn-secondary {
-  background: #fff;
+  background: var(--surface);
   color: var(--ink);
   border-color: var(--line);
 }
@@ -722,7 +759,7 @@ td .sub {
   align-items: center;
   gap: 16px;
   padding: 14px 32px;
-  background: rgba(255, 255, 255, 0.92);
+  background: var(--topbar);
   border-bottom: 1px solid var(--line);
   backdrop-filter: blur(10px);
 }
@@ -1564,26 +1601,6 @@ body.lead-dragging * {
   min-width: 0;
 }
 
-.lead-delete {
-  flex: none;
-  padding: 7px 12px;
-  border: 1px solid #f0c7c7;
-  border-radius: 999px;
-  background: #fff5f5;
-  color: #b42318;
-  font-size: 12px;
-  font-weight: 600;
-}
-
-.lead-delete:hover {
-  background: #fee4e2;
-}
-
-.btn-danger {
-  background: #b42318;
-  color: #fff;
-}
-
 .dialog-root {
   position: fixed;
   inset: 0;
@@ -2137,5 +2154,206 @@ body.lead-dragging * {
   .detail-list dt {
     border-bottom: 0;
     padding-bottom: 0;
+  }
+}
+
+.floating-actions {
+  position: fixed;
+  right: 20px;
+  bottom: 20px;
+  z-index: 30;
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+
+.floating-btn {
+  display: grid;
+  place-items: center;
+  width: 44px;
+  height: 44px;
+  padding: 0;
+  border: 1px solid var(--line);
+  border-radius: 999px;
+  background: var(--surface);
+  color: var(--ink);
+  box-shadow: var(--shadow);
+}
+
+.floating-btn:hover {
+  border-color: var(--brand);
+  color: var(--brand);
+}
+
+.floating-btn:focus-visible {
+  outline: 2px solid var(--brand);
+  outline-offset: 2px;
+}
+
+.floating-btn.is-busy svg {
+  animation: floating-spin 700ms linear infinite;
+}
+
+@keyframes floating-spin {
+  to {
+    transform: rotate(360deg);
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .floating-btn.is-busy svg {
+    animation: none;
+  }
+}
+
+html[data-theme="dark"] .preview,
+html[data-theme="dark"] .inbox-preview,
+html[data-theme="dark"] .board-toolbar input,
+html[data-theme="dark"] .method-card,
+html[data-theme="dark"] .method-choice,
+html[data-theme="dark"] .method-drawer,
+html[data-theme="dark"] .drawer-close,
+html[data-theme="dark"] .drawer-toggle,
+html[data-theme="dark"] .lead-card,
+html[data-theme="dark"] .overview-card,
+html[data-theme="dark"] .search-pill,
+html[data-theme="dark"] .rounded-select-button,
+html[data-theme="dark"] .rounded-select-menu,
+html[data-theme="dark"] .dialog-card,
+html[data-theme="dark"] .drag-ghost,
+html[data-theme="dark"] .telegram-bubble {
+  background: var(--surface);
+  color: var(--ink);
+}
+
+html[data-theme="dark"] .inbox-row,
+html[data-theme="dark"] .preview-subject,
+html[data-theme="dark"] .telegram-preview,
+html[data-theme="dark"] .overview-tile,
+html[data-theme="dark"] .overview-search .search-pill,
+html[data-theme="dark"] .method-add,
+html[data-theme="dark"] .lead-card-status,
+html[data-theme="dark"] .lead-card-move select {
+  background: var(--surface-2);
+}
+
+html[data-theme="dark"] .board-column {
+  background: var(--surface-3);
+  border-color: var(--line);
+}
+
+html[data-theme="dark"] .board-column.is-over {
+  background: #22244a;
+  border-color: #4a48a8;
+}
+
+html[data-theme="dark"] .segmented,
+html[data-theme="dark"] .segmented-secondary {
+  background: #262a38;
+}
+
+html[data-theme="dark"] .segmented-indicator {
+  background: #32384a;
+  box-shadow: 0 1px 3px rgba(0, 0, 0, 0.35);
+}
+
+html[data-theme="dark"] .segmented-tab {
+  color: var(--muted);
+}
+
+html[data-theme="dark"] .overview-period,
+html[data-theme="dark"] .column-count,
+html[data-theme="dark"] .tile-closed .overview-share {
+  background: var(--chip);
+  color: var(--chip-ink);
+}
+
+html[data-theme="dark"] .overview-card,
+html[data-theme="dark"] .overview-tile,
+html[data-theme="dark"] .lead-card,
+html[data-theme="dark"] .rounded-select-button,
+html[data-theme="dark"] .rounded-select-menu,
+html[data-theme="dark"] .lead-card-category {
+  border-color: var(--line);
+}
+
+html[data-theme="dark"] .lead-card-category,
+html[data-theme="dark"] .rounded-select-button:hover {
+  background: var(--surface-2);
+  color: var(--body);
+}
+
+html[data-theme="dark"] .lead-card-footer {
+  border-top-color: var(--line);
+}
+
+html[data-theme="dark"] .lead-card-contact,
+html[data-theme="dark"] .lead-card-notes {
+  color: var(--body);
+}
+
+html[data-theme="dark"] .lead-card.is-source,
+html[data-theme="dark"] .drop-slot {
+  background: rgba(24, 27, 36, 0.55);
+  border-color: #5b59c9;
+}
+
+html[data-theme="dark"] .method-card.is-off,
+html[data-theme="dark"] .method-drawer.is-off {
+  background: #141722;
+  color: var(--muted);
+}
+
+html[data-theme="dark"] .method-card.is-off .method-icon,
+html[data-theme="dark"] .rounded-select-option.is-active {
+  background: #262a38;
+  color: var(--muted);
+}
+
+html[data-theme="dark"] .rounded-select-option.is-selected {
+  background: #2d3346;
+}
+
+html[data-theme="dark"] .method-switch {
+  background: #3a4054;
+}
+
+html[data-theme="dark"] .notification-frame {
+  background: var(--bg);
+}
+
+html[data-theme="dark"] .dialog-backdrop,
+html[data-theme="dark"] .drawer-backdrop {
+  background: var(--overlay);
+}
+
+html[data-theme="dark"] .overview-share,
+html[data-theme="dark"] .overview-change {
+  background: var(--ok-soft);
+  color: var(--ok);
+}
+
+html[data-theme="dark"] .rounded-select-option.tone-dot-new.is-active:not(.is-selected) {
+  background: #2c2c58;
+}
+
+html[data-theme="dark"] .rounded-select-option.tone-dot-contacted.is-active:not(.is-selected) {
+  background: #3d3018;
+}
+
+html[data-theme="dark"] .rounded-select-option.tone-dot-closed.is-active:not(.is-selected) {
+  background: #1b3b2c;
+}
+
+html[data-theme="dark"] .login-page {
+  background:
+    radial-gradient(circle at top left, rgba(139, 137, 240, 0.18), transparent 40%),
+    var(--bg);
+}
+
+@media (max-width: 900px) {
+  .floating-actions {
+    right: 14px;
+    bottom: 14px;
   }
 }

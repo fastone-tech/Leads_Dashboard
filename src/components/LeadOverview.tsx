@@ -117,7 +117,7 @@ export default function LeadOverview({ leads, now }: { leads: Lead[]; now: numbe
               x2={chart.width}
               y1={chart.height * fraction}
               y2={chart.height * fraction}
-              stroke="#e6e8ee"
+              stroke="var(--line)"
               strokeDasharray="4 5"
             />
           ))}
@@ -126,7 +126,7 @@ export default function LeadOverview({ leads, now }: { leads: Lead[]; now: numbe
           {chart.points
             .filter((point) => point.count > 0)
             .map((point) => (
-              <circle key={point.key} cx={point.x} cy={point.y} r="3" fill="#fff" stroke="#3533cd" strokeWidth="2">
+              <circle key={point.key} cx={point.x} cy={point.y} r="3" fill="var(--surface)" stroke="#3533cd" strokeWidth="2">
                 <title>{`${point.label}: ${point.count}`}</title>
               </circle>
             ))}
