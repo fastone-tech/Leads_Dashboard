@@ -35,7 +35,7 @@ export default async function LeadDetailPage({ params }: { params: Promise<{ id:
   return (
     <>
       <Link href="/" className="back">
-        ← Back to leads
+        ← Back to leads 
       </Link>
       <div className="page-head">
         <div>
