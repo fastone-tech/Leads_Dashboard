@@ -1,0 +1,179 @@
+import "server-only";
+import nodemailer from "nodemailer";
+import { smtpConfigured } from "./config";
+import { addLog, getConfirmationTemplate, getSettings, getTemplate } from "./store";
+import { renderTemplate } from "./template";
+import type { Lead } from "./types";
+
+function stripHeaderBreaks(value: string) {
+  return value.replace(/[\r\n]+/g, " ").trim();
+}
+
+function htmlToText(html: string) {
+  return html
+    .replace(/<br\s*\/?>/gi, "\n")
+    .replace(/<\/p>/gi, "\n")
+    .replace(/<[^>]+>/g, "")
+    .replaceAll("&amp;", "&")
+    .replaceAll("&lt;", "<")
+    .replaceAll("&gt;", ">")
+    .replaceAll("&quot;", '"')
+    .replaceAll("&#39;", "'");
+}
+
+async function notifyPendingChannel(
+  lead: Lead,
+  channel: "telegram" | "sms" | "whatsapp",
+  added: boolean,
+  enabled: boolean,
+  recipient: string,
+  offMessage: string,
+  pendingMessage: string,
+) {
+  if (!added) return;
+  await addLog({
+    leadId: lead.id,
+    channel,
+    recipient: recipient || null,
+    status: "skipped",
+    error: enabled ? pendingMessage : offMessage,
+  });
+}
+
+export async function notifyLead(lead: Lead) {
+  const settings = await getSettings();
+  await notifyPendingChannel(
+    lead,
+    "telegram",
+    settings.addedMethods.includes("telegram"),
+    settings.telegramEnabled,
+    settings.telegramChatId,
+    "Telegram notifications are turned off.",
+    "Telegram alerts are not connected yet.",
+  );
+  await notifyPendingChannel(
+    lead,
+    "sms",
+    settings.addedMethods.includes("sms"),
+    settings.smsEnabled,
+    settings.smsNumber,
+    "SMS notifications are turned off.",
+    "SMS alerts are not connected yet.",
+  );
+  await notifyPendingChannel(
+    lead,
+    "whatsapp",
+    settings.addedMethods.includes("whatsapp"),
+    settings.whatsappEnabled,
+    settings.whatsappNumber,
+    "WhatsApp notifications are turned off.",
+    "WhatsApp alerts are not connected yet.",
+  );
+
+  if (!smtpConfigured()) {
+    if (settings.emailEnabled) {
+      await addLog({
+        leadId: lead.id,
+        channel: "email",
+        recipient: settings.recipients.join(", "),
+        status: "failed",
+        error: "Gmail SMTP is not configured.",
+      });
+    }
+    await addLog({
+      leadId: lead.id,
+      channel: "confirmation",
+      recipient: lead.email,
+      status: "failed",
+      error: "Gmail SMTP is not configured.",
+    });
+    return;
+  }
+
+  const fromAddress = process.env.SMTP_USER as string;
+  const fromName = stripHeaderBreaks(settings.fromName).replaceAll('"', "");
+  const host = process.env.SMTP_HOST || "smtp.gmail.com";
+  const port = Number(process.env.SMTP_PORT || 465);
+  const transporter = nodemailer.createTransport({
+    host,
+    port,
+    secure: port === 465,
+    auth: {
+      user: process.env.SMTP_USER,
+      pass: (process.env.SMTP_APP_PASSWORD || "").replace(/\s+/g, ""),
+    },
+  });
+
+  if (!settings.emailEnabled) {
+    await addLog({
+      leadId: lead.id,
+      channel: "email",
+      recipient: settings.recipients.join(", "),
+      status: "skipped",
+      error: "Email notifications are turned off.",
+    });
+  } else {
+    const template = await getTemplate();
+    const subject = stripHeaderBreaks(renderTemplate(template.subject, lead, false));
+    const html = renderTemplate(template.bodyHtml, lead, true);
+
+    for (const recipient of settings.recipients) {
+      try {
+        await transporter.sendMail({
+          from: `"${fromName}" <${fromAddress}>`,
+          to: recipient,
+          replyTo: lead.email,
+          subject,
+          html,
+          text: htmlToText(html),
+        });
+        await addLog({
+          leadId: lead.id,
+          channel: "email",
+          recipient,
+          status: "sent",
+          error: null,
+        });
+      } catch (error) {
+        const message = error instanceof Error ? error.message : "Email delivery failed.";
+        await addLog({
+          leadId: lead.id,
+          channel: "email",
+          recipient,
+          status: "failed",
+          error: message.slice(0, 300),
+        });
+      }
+    }
+  }
+
+  const confirmation = await getConfirmationTemplate();
+  const confirmationSubject = stripHeaderBreaks(renderTemplate(confirmation.subject, lead, false));
+  const confirmationHtml = renderTemplate(confirmation.bodyHtml, lead, true);
+  try {
+    await transporter.sendMail({
+      from: `"${fromName}" <${fromAddress}>`,
+      to: lead.email,
+      replyTo: settings.recipients[0] || fromAddress,
+      subject: confirmationSubject,
+      html: confirmationHtml,
+      text: htmlToText(confirmationHtml),
+    });
+    await addLog({
+      leadId: lead.id,
+      channel: "confirmation",
+      recipient: lead.email,
+      status: "sent",
+      error: null,
+    });
+  } catch (error) {
+    const message = error instanceof Error ? error.message : "Email delivery failed.";
+    await addLog({
+      leadId: lead.id,
+      channel: "confirmation",
+      recipient: lead.email,
+      status: "failed",
+      error: message.slice(0, 300),
+    });
+  }
+}
