@@ -12,7 +12,6 @@ export default async function DashboardLayout({ children }: { children: React.Re
       <header className="topbar">
         <div className="brand">
           <strong>FOGM</strong>
-          <span>Inquiry leads</span>
         </div>
         <MainTabs />
         <div className="topbar-account">
