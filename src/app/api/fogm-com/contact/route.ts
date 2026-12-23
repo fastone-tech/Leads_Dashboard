@@ -48,7 +48,7 @@ export async function POST(request: Request) {
     return NextResponse.json({ ok: true }, { status: 201, headers });
   } catch {
     return NextResponse.json(
-      { ok: false, message: "The form could not be sent. Please try again or email us directly." },
+      { ok: false, message: "The form could not be sent. Please try again or email us directly" },
       { status: 500, headers },
     );
   }
