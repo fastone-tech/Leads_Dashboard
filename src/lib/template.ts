@@ -1,4 +1,4 @@
-import type { Lead } from "./types";
+import type { FogmComInquiry, Lead } from "./types";
 
 export function escapeHtml(value: string) {
   return value
@@ -13,20 +13,47 @@ function stripHeaderBreaks(value: string) {
   return value.replace(/[\r\n]+/g, " ").trim();
 }
 
-export function renderTemplate(template: string, lead: Lead, html: boolean) {
-  const values: Record<string, string> = {
-    firstName: lead.firstName,
-    lastName: lead.lastName,
-    email: lead.email,
-    phone: lead.phone,
-    country: lead.country,
-    accountType: lead.accountType,
-    platform: lead.platform,
-    notes: lead.notes || "—",
-    submittedAt: new Date(lead.createdAt).toLocaleString("en-GB", { timeZone: "Asia/Dubai" }),
-    status: lead.status,
-    source: lead.source,
+function isFogmComInquiry(value: Lead | FogmComInquiry): value is FogmComInquiry {
+  return "formType" in value;
+}
+
+export function templateValues(source: Lead | FogmComInquiry): Record<string, string> {
+  if (isFogmComInquiry(source)) {
+    const [firstName, ...rest] = source.name.trim().split(/\s+/);
+    return {
+      name: source.name,
+      firstName: firstName || source.name,
+      lastName: rest.join(" "),
+      email: source.email || "—",
+      phone: source.phone || "—",
+      country: source.country || "—",
+      topic: source.topic || "—",
+      message: source.message || "—",
+      formType: source.formType === "callback" ? "Call back" : "Contact",
+      notes: source.message || "—",
+      submittedAt: new Date(source.createdAt).toLocaleString("en-GB", { timeZone: "Asia/Dubai" }),
+      status: source.status,
+      source: source.source,
+    };
+  }
+
+  return {
+    firstName: source.firstName,
+    lastName: source.lastName,
+    email: source.email,
+    phone: source.phone,
+    country: source.country,
+    accountType: source.accountType,
+    platform: source.platform,
+    notes: source.notes || "—",
+    submittedAt: new Date(source.createdAt).toLocaleString("en-GB", { timeZone: "Asia/Dubai" }),
+    status: source.status,
+    source: source.source,
   };
+}
+
+export function renderTemplate(template: string, source: Lead | FogmComInquiry, html: boolean) {
+  const values = templateValues(source);
 
   return template.replace(/\{\{\s*([a-zA-Z]+)\s*\}\}/g, (_, key: string) => {
     const value = values[key] ?? "";

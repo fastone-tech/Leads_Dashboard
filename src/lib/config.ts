@@ -21,7 +21,7 @@ export function supabaseConfigured() {
 export function allowedOrigins() {
   const raw =
     process.env.ALLOWED_ORIGINS ||
-    "http://localhost:5173,http://127.0.0.1:5173,https://fogm.com,https://www.fogm.com";
+    "http://localhost:5173,http://127.0.0.1:5173,http://localhost:5174,http://127.0.0.1:5174,https://fogm.com,https://www.fogm.com";
   return raw
     .split(",")
     .map((origin) => origin.trim().replace(/\/$/, ""))

@@ -4,9 +4,9 @@ import { useEffect, useRef, useState } from "react";
 import { useRouter } from "next/navigation";
 import { renderTemplate } from "@/lib/template";
 import type { NotificationTemplate, TemplateKind } from "@/lib/types";
-import { EmailPreviewFrame, sampleLead } from "./NotificationPreview";
+import { EmailPreviewFrame, sampleFogmComInquiry, sampleLead } from "./NotificationPreview";
 
-const placeholders = [
+const leadPlaceholders = [
   "firstName",
   "lastName",
   "email",
@@ -20,7 +20,19 @@ const placeholders = [
   "source",
 ];
 
-const sample = sampleLead;
+const inquiryPlaceholders = [
+  "name",
+  "firstName",
+  "email",
+  "phone",
+  "country",
+  "topic",
+  "message",
+  "formType",
+  "submittedAt",
+  "status",
+  "source",
+];
 
 const kinds: Array<{ id: TemplateKind; name: string; description: string }> = [
   {
@@ -38,10 +50,16 @@ const kinds: Array<{ id: TemplateKind; name: string; description: string }> = [
 export default function TemplateForm({
   teamTemplate,
   confirmationTemplate,
+  templateEndpoint = "/api/admin/template",
+  site = "fogm.ae",
 }: {
   teamTemplate: NotificationTemplate;
   confirmationTemplate: NotificationTemplate;
+  templateEndpoint?: string;
+  site?: "fogm.ae" | "fogm.com";
 }) {
+  const placeholders = site === "fogm.com" ? inquiryPlaceholders : leadPlaceholders;
+  const sample = site === "fogm.com" ? sampleFogmComInquiry : sampleLead;
   const router = useRouter();
   const [kind, setKind] = useState<TemplateKind>("team");
   const [teamSubject, setTeamSubject] = useState(teamTemplate.subject);
@@ -73,7 +91,7 @@ export default function TemplateForm({
     setBusy(true);
     setSaved(false);
     setError("");
-    const response = await fetch("/api/admin/template", {
+    const response = await fetch(templateEndpoint, {
       method: "PUT",
       headers: { "Content-Type": "application/json" },
       body: JSON.stringify({ kind, subject, bodyHtml }),
@@ -168,7 +186,7 @@ export default function TemplateForm({
             <span>Subject</span>
             <strong>{renderTemplate(subject, sample, false)}</strong>
           </div>
-          <EmailPreviewFrame subject={subject} bodyHtml={bodyHtml} title="Email preview" />
+          <EmailPreviewFrame subject={subject} bodyHtml={bodyHtml} title="Email preview" sample={sample} />
         </section>
       </form>
     </>

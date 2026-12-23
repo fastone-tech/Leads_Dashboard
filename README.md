@@ -59,7 +59,7 @@ If Gmail SMTP is not configured, submissions are still saved and the delivery lo
 ## Deploy on Vercel with Supabase
 
 1. Create a dedicated Supabase project.
-2. In the Supabase SQL editor, run `supabase/migrations/20261221000000_inquiry_leads.sql`.
+2. Create the inquiry tables in the Supabase project. Schema changes are applied directly on Supabase.
 3. In Supabase Authentication, disable public sign-ups so visitors cannot create accounts.
 4. Create the first administrator under Authentication, then add that user to the admin table:
 

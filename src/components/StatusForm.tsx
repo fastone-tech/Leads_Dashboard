@@ -11,7 +11,17 @@ const labels: Record<LeadStatus, string> = {
   closed: "Closed",
 };
 
-export default function StatusForm({ id, status }: { id: string; status: LeadStatus }) {
+export default function StatusForm({
+  id,
+  status,
+  endpoint = `/api/admin/leads/${id}`,
+  onSaved,
+}: {
+  id: string;
+  status: LeadStatus;
+  endpoint?: string;
+  onSaved?: (status: LeadStatus) => void;
+}) {
   const router = useRouter();
   const [value, setValue] = useState<LeadStatus>(status);
   const [sourceStatus, setSourceStatus] = useState(status);
@@ -35,7 +45,7 @@ export default function StatusForm({ id, status }: { id: string; status: LeadSta
     setSuccess(null);
 
     try {
-      const response = await fetch(`/api/admin/leads/${id}`, {
+      const response = await fetch(endpoint, {
         method: "PATCH",
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({ status: next }),
@@ -47,6 +57,7 @@ export default function StatusForm({ id, status }: { id: string; status: LeadSta
       setSuccess({ text: `Success, moved to ${labels[next]}`, token });
       window.clearTimeout(timer.current);
       timer.current = window.setTimeout(() => setSuccess(null), 2400);
+      onSaved?.(next);
       router.refresh();
     } catch (saveError) {
       setValue(previous);

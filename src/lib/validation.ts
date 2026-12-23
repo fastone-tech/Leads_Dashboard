@@ -23,6 +23,31 @@ export const leadInputSchema = z.object({
 
 export type LeadInput = z.infer<typeof leadInputSchema>;
 
+const optionalPhone = text(40).refine(
+  (value) => !value || value.replace(/\D/g, "").length >= 7,
+  "Enter a valid phone number.",
+);
+
+export const fogmComContactSchema = z.object({
+  name: text(120).pipe(z.string().min(1, "Enter your full name.")),
+  email: z.string().trim().max(254).email("Enter a valid email."),
+  phone: optionalPhone.optional().default(""),
+  country: text(80).optional().default(""),
+  topic: text(80).pipe(z.string().min(1, "Select a topic.")),
+  message: text(2000).pipe(z.string().min(1, "Please write a message.")),
+  company: z.string().max(200).optional().default(""),
+});
+
+export const fogmComCallbackSchema = z.object({
+  name: text(120).pipe(z.string().min(1, "Enter your full name.")),
+  phone: text(40).refine((value) => value.replace(/\D/g, "").length >= 7, "Enter the number we should call."),
+  message: text(2000).pipe(z.string().min(1, "Please tell us what you would like to ask.")),
+  company: z.string().max(200).optional().default(""),
+});
+
+export type FogmComContactInput = z.infer<typeof fogmComContactSchema>;
+export type FogmComCallbackInput = z.infer<typeof fogmComCallbackSchema>;
+
 export const statusSchema = z.object({
   status: z.enum(["new", "contacted", "closed"]),
 });

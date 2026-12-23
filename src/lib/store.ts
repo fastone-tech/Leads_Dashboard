@@ -4,10 +4,13 @@ import { createServiceClient, createUserClient } from "./supabase";
 import * as local from "./local-store";
 import {
   DEFAULT_CONFIRMATION_TEMPLATE,
+  DEFAULT_FOGM_COM_CONFIRMATION_TEMPLATE,
+  DEFAULT_FOGM_COM_TEMPLATE,
   DEFAULT_SETTINGS,
   DEFAULT_TEMPLATE,
   LEGACY_DEFAULT_BODY,
   normalizeSettings,
+  type FogmComInquiry,
   type Lead,
   type LeadStatus,
   type NotificationLog,
@@ -15,7 +18,7 @@ import {
   type NotificationTemplate,
   type TemplateKind,
 } from "./types";
-import type { LeadInput } from "./validation";
+import type { FogmComCallbackInput, FogmComContactInput, LeadInput } from "./validation";
 
 type LeadRow = {
   id: string;
@@ -46,6 +49,38 @@ function mapLead(row: LeadRow): Lead {
     platform: row.platform,
     notes: row.notes,
     consent: row.consent,
+    source: row.source,
+    status: row.status,
+    createdAt: row.created_at,
+    updatedAt: row.updated_at,
+  };
+}
+
+type FogmComRow = {
+  id: string;
+  form_type: FogmComInquiry["formType"];
+  name: string;
+  email: string;
+  phone: string;
+  country: string;
+  topic: string;
+  message: string;
+  source: string;
+  status: LeadStatus;
+  created_at: string;
+  updated_at: string;
+};
+
+function mapFogmComInquiry(row: FogmComRow): FogmComInquiry {
+  return {
+    id: row.id,
+    formType: row.form_type,
+    name: row.name,
+    email: row.email,
+    phone: row.phone,
+    country: row.country,
+    topic: row.topic,
+    message: row.message,
     source: row.source,
     status: row.status,
     createdAt: row.created_at,
@@ -120,11 +155,111 @@ export async function updateLeadStatus(id: string, status: LeadStatus): Promise<
   return data ? mapLead(data as LeadRow) : null;
 }
 
+export async function insertFogmComContact(input: FogmComContactInput): Promise<FogmComInquiry> {
+  if (localEnabled()) return local.localInsertFogmComContact(input);
+  const supabase = createServiceClient();
+  const { data, error } = await supabase
+    .from("fogm_com_inquiries")
+    .insert({
+      form_type: "contact",
+      name: input.name,
+      email: input.email,
+      phone: input.phone,
+      country: input.country,
+      topic: input.topic,
+      message: input.message,
+      source: "FOGM.COM website — Contact form",
+    })
+    .select("*")
+    .single();
+  if (error) throw new Error(error.message);
+  return mapFogmComInquiry(data as FogmComRow);
+}
+
+export async function insertFogmComCallback(input: FogmComCallbackInput): Promise<FogmComInquiry> {
+  if (localEnabled()) return local.localInsertFogmComCallback(input);
+  const supabase = createServiceClient();
+  const { data, error } = await supabase
+    .from("fogm_com_inquiries")
+    .insert({
+      form_type: "callback",
+      name: input.name,
+      email: "",
+      phone: input.phone,
+      country: "",
+      topic: "",
+      message: input.message,
+      source: "FOGM.COM website — Call back form",
+    })
+    .select("*")
+    .single();
+  if (error) throw new Error(error.message);
+  return mapFogmComInquiry(data as FogmComRow);
+}
+
+export async function listFogmComInquiries(): Promise<FogmComInquiry[]> {
+  if (localEnabled()) return local.localListFogmComInquiries();
+  const supabase = await createUserClient();
+  const { data, error } = await supabase
+    .from("fogm_com_inquiries")
+    .select("*")
+    .order("created_at", { ascending: false })
+    .limit(500);
+  if (error) throw new Error(error.message);
+  return (data as FogmComRow[]).map(mapFogmComInquiry);
+}
+
+export async function getFogmComInquiry(id: string): Promise<FogmComInquiry | null> {
+  if (localEnabled()) return local.localGetFogmComInquiry(id);
+  const supabase = await createUserClient();
+  const { data, error } = await supabase.from("fogm_com_inquiries").select("*").eq("id", id).maybeSingle();
+  if (error) throw new Error(error.message);
+  return data ? mapFogmComInquiry(data as FogmComRow) : null;
+}
+
+export async function updateFogmComInquiryStatus(id: string, status: LeadStatus): Promise<FogmComInquiry | null> {
+  if (localEnabled()) return local.localUpdateFogmComInquiryStatus(id, status);
+  const supabase = await createUserClient();
+  const { data, error } = await supabase
+    .from("fogm_com_inquiries")
+    .update({ status, updated_at: new Date().toISOString() })
+    .eq("id", id)
+    .select("*")
+    .maybeSingle();
+  if (error) throw new Error(error.message);
+  return data ? mapFogmComInquiry(data as FogmComRow) : null;
+}
+
 export async function getSettings(): Promise<NotificationSettings> {
   if (localEnabled()) return local.localGetSettings();
   const supabase = createServiceClient();
   const { data, error } = await supabase
     .from("inquiry_notification_settings")
+    .select("*")
+    .eq("id", 1)
+    .maybeSingle();
+  if (error) throw new Error(error.message);
+  if (!data) return DEFAULT_SETTINGS;
+  return normalizeSettings({
+    emailEnabled: data.email_enabled,
+    telegramEnabled: data.telegram_enabled,
+    telegramChatId: data.telegram_chat_id,
+    smsEnabled: data.sms_enabled,
+    smsNumber: data.sms_number,
+    whatsappEnabled: data.whatsapp_enabled,
+    whatsappNumber: data.whatsapp_number,
+    addedMethods: data.added_methods,
+    recipients: data.recipients,
+    fromName: data.from_name,
+    updatedAt: data.updated_at,
+  });
+}
+
+export async function getFogmComSettings(): Promise<NotificationSettings> {
+  if (localEnabled()) return local.localGetFogmComSettings();
+  const supabase = createServiceClient();
+  const { data, error } = await supabase
+    .from("fogm_com_notification_settings")
     .select("*")
     .eq("id", 1)
     .maybeSingle();
@@ -164,6 +299,32 @@ export async function saveSettings(settings: Omit<NotificationSettings, "updated
       updated_at: new Date().toISOString(),
     })
     .eq("id", 1)
+    .select("*")
+    .maybeSingle();
+  if (error) throw new Error(error.message);
+  if (!data) throw new Error("Settings could not be saved.");
+  return settings;
+}
+
+export async function saveFogmComSettings(settings: Omit<NotificationSettings, "updatedAt">) {
+  if (localEnabled()) return local.localSaveFogmComSettings(settings);
+  const supabase = await createUserClient();
+  const { data, error } = await supabase
+    .from("fogm_com_notification_settings")
+    .upsert({
+      id: 1,
+      email_enabled: settings.emailEnabled,
+      telegram_enabled: settings.telegramEnabled,
+      telegram_chat_id: settings.telegramChatId,
+      sms_enabled: settings.smsEnabled,
+      sms_number: settings.smsNumber,
+      whatsapp_enabled: settings.whatsappEnabled,
+      whatsapp_number: settings.whatsappNumber,
+      added_methods: settings.addedMethods,
+      recipients: settings.recipients,
+      from_name: settings.fromName,
+      updated_at: new Date().toISOString(),
+    })
     .select("*")
     .maybeSingle();
   if (error) throw new Error(error.message);
@@ -241,6 +402,79 @@ export async function saveTemplate(
   if (error) throw new Error(error.message);
   if (!data) throw new Error("Template could not be saved.");
   return template;
+}
+
+export async function getFogmComTemplate(): Promise<NotificationTemplate> {
+  if (localEnabled()) return local.localGetFogmComTemplate();
+  const supabase = createServiceClient();
+  const { data, error } = await supabase
+    .from("fogm_com_notification_templates")
+    .select("*")
+    .eq("id", 1)
+    .maybeSingle();
+  if (error) throw new Error(error.message);
+  if (!data) return DEFAULT_FOGM_COM_TEMPLATE;
+  return {
+    subject: data.subject,
+    bodyHtml: data.body_html,
+    updatedAt: data.updated_at,
+  };
+}
+
+export async function getFogmComConfirmationTemplate(): Promise<NotificationTemplate> {
+  if (localEnabled()) return local.localGetFogmComConfirmationTemplate();
+  const supabase = createServiceClient();
+  const { data, error } = await supabase
+    .from("fogm_com_notification_templates")
+    .select("*")
+    .eq("id", 1)
+    .maybeSingle();
+  if (error) throw new Error(error.message);
+  if (!data?.confirmation_subject || !data?.confirmation_body_html) return DEFAULT_FOGM_COM_CONFIRMATION_TEMPLATE;
+  return {
+    subject: data.confirmation_subject,
+    bodyHtml: data.confirmation_body_html,
+    updatedAt: data.updated_at,
+  };
+}
+
+export async function saveFogmComTemplate(
+  template: Pick<NotificationTemplate, "subject" | "bodyHtml">,
+  kind: TemplateKind = "team",
+) {
+  if (localEnabled()) {
+    return kind === "confirmation"
+      ? local.localSaveFogmComConfirmationTemplate(template)
+      : local.localSaveFogmComTemplate(template);
+  }
+  const supabase = await createUserClient();
+  const [team, confirmation] = await Promise.all([getFogmComTemplate(), getFogmComConfirmationTemplate()]);
+  const { data, error } = await supabase
+    .from("fogm_com_notification_templates")
+    .upsert({
+      id: 1,
+      subject: kind === "team" ? template.subject : team.subject,
+      body_html: kind === "team" ? template.bodyHtml : team.bodyHtml,
+      confirmation_subject: kind === "confirmation" ? template.subject : confirmation.subject,
+      confirmation_body_html: kind === "confirmation" ? template.bodyHtml : confirmation.bodyHtml,
+      updated_at: new Date().toISOString(),
+    })
+    .select("id")
+    .maybeSingle();
+  if (error) throw new Error(error.message);
+  if (!data) throw new Error("Template could not be saved.");
+  return template;
+}
+
+export async function listSiteLogs(site: "fogm.ae" | "fogm.com"): Promise<NotificationLog[]> {
+  const [logs, leads, inquiries] = await Promise.all([listLogs(), listLeads(), listFogmComInquiries()]);
+  const aeIds = new Set(leads.map((lead) => lead.id));
+  const comIds = new Set(inquiries.map((inquiry) => inquiry.id));
+  return logs.filter((log) => {
+    if (!log.leadId) return site === "fogm.ae";
+    if (site === "fogm.com") return comIds.has(log.leadId);
+    return aeIds.has(log.leadId) || !comIds.has(log.leadId);
+  });
 }
 
 export async function listLogs(): Promise<NotificationLog[]> {

@@ -768,6 +768,41 @@ td .sub {
   padding: 0;
 }
 
+.site-switcher {
+  min-width: 148px;
+}
+
+.site-switcher .rounded-select-button {
+  font-size: 15px;
+  font-weight: 700;
+  letter-spacing: 0.02em;
+}
+
+.form-filter {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  margin: 0 0 16px;
+}
+
+.form-filter-btn {
+  border: 1px solid var(--line);
+  background: var(--surface);
+  color: var(--body);
+  border-radius: 999px;
+  padding: 8px 14px;
+  font: inherit;
+  font-size: 13px;
+  font-weight: 600;
+  cursor: pointer;
+}
+
+.form-filter-btn.is-active {
+  border-color: transparent;
+  background: var(--brand);
+  color: #fff;
+}
+
 .topbar .brand span {
   color: var(--muted);
 }
@@ -1006,6 +1041,18 @@ td .sub {
 
 .method-drawer.is-off {
   background: #f6f7f9;
+}
+
+.submission-drawer {
+  width: min(720px, 100%);
+}
+
+.submission-drawer .detail-list {
+  grid-template-columns: 140px 1fr;
+}
+
+.submission-drawer .drawer-head .badge {
+  margin-top: 8px;
 }
 
 .drawer-head {
@@ -1417,7 +1464,15 @@ body.lead-dragging * {
 }
 
 .card-title {
+  display: inline;
+  padding: 0;
+  border: 0;
+  background: none;
   color: var(--ink);
+  font: inherit;
+  font-weight: inherit;
+  text-align: left;
+  cursor: pointer;
 }
 
 .lead-card-top {
@@ -2316,6 +2371,44 @@ html[data-theme="dark"] .rounded-select-option.is-selected {
 
 html[data-theme="dark"] .method-switch {
   background: #3a4054;
+}
+
+html[data-theme="dark"] .method-switch.is-on {
+  background: var(--brand);
+}
+
+html[data-theme="dark"] .page-head h1,
+html[data-theme="dark"] .overview-head h2,
+html[data-theme="dark"] .board-column-head h2,
+html[data-theme="dark"] .drawer-head h2,
+html[data-theme="dark"] .panel h2,
+html[data-theme="dark"] .dialog-card h2,
+html[data-theme="dark"] .template-preview h2 {
+  color: var(--brand);
+}
+
+html[data-theme="dark"] .rounded-select-button.tone-dot-new,
+html[data-theme="dark"] .rounded-select-button.tone-dot-new:hover,
+html[data-theme="dark"] .lead-card-status.tone-dot-new {
+  border-color: #4a48a8;
+  background: var(--brand-soft);
+  color: var(--brand);
+}
+
+html[data-theme="dark"] .rounded-select-button.tone-dot-contacted,
+html[data-theme="dark"] .rounded-select-button.tone-dot-contacted:hover,
+html[data-theme="dark"] .lead-card-status.tone-dot-contacted {
+  border-color: #8a6230;
+  background: var(--warn-soft);
+  color: var(--warn);
+}
+
+html[data-theme="dark"] .rounded-select-button.tone-dot-closed,
+html[data-theme="dark"] .rounded-select-button.tone-dot-closed:hover,
+html[data-theme="dark"] .lead-card-status.tone-dot-closed {
+  border-color: #2f7a55;
+  background: var(--ok-soft);
+  color: var(--ok);
 }
 
 html[data-theme="dark"] .notification-frame {
