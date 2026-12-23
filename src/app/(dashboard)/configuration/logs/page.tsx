@@ -1,11 +1,11 @@
 import Link from "next/link";
 import { formatDate } from "@/lib/format";
-import { listLogs } from "@/lib/store";
+import { listSiteLogs } from "@/lib/store";
 
 export const dynamic = "force-dynamic";
 
 export default async function ConfigurationLogsPage() {
-  const logs = await listLogs();
+  const logs = await listSiteLogs("fogm.ae");
 
   return (
     <section className="card">
@@ -34,7 +34,7 @@ export default async function ConfigurationLogsPage() {
                     <span className={`badge badge-${log.status}`}>{log.status}</span>
                   </td>
                   <td>{log.error || "Delivered"}</td>
-                  <td>{log.leadId ? <Link href={`/leads/${log.leadId}`}>View submission</Link> : "—"}</td>
+                  <td>{log.leadId ? <Link href={`/?open=${log.leadId}`}>View submission</Link> : "—"}</td>
                 </tr>
               ))}
             </tbody>

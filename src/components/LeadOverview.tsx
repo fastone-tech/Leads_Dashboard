@@ -1,6 +1,11 @@
-import type { Lead, LeadStatus } from "@/lib/types";
+import type { LeadStatus } from "@/lib/types";
 import LeadExport from "./LeadExport";
 import LeadSearchBar from "./LeadSearch";
+
+type OverviewItem = {
+  status: LeadStatus;
+  createdAt: string;
+};
 
 const DAY = 24 * 60 * 60 * 1000;
 
@@ -28,7 +33,7 @@ function shortDay(date: Date) {
   }).format(date);
 }
 
-function buildChart(leads: Lead[], now: number) {
+function buildChart(leads: OverviewItem[], now: number) {
   const days = Array.from({ length: 30 }, (_, index) => {
     const date = new Date(now - (29 - index) * DAY);
     return { key: dayKey(date), label: shortDay(date), count: 0 };
@@ -62,7 +67,19 @@ function buildChart(leads: Lead[], now: number) {
   return { width, height, path, area, points, days };
 }
 
-export default function LeadOverview({ leads, now }: { leads: Lead[]; now: number }) {
+export default function LeadOverview({
+  leads,
+  now,
+  exportHref,
+  exportFilenamePrefix,
+  searchPlaceholder,
+}: {
+  leads: OverviewItem[];
+  now: number;
+  exportHref?: string;
+  exportFilenamePrefix?: string;
+  searchPlaceholder?: string;
+}) {
   const counts = {
     total: leads.length,
     new: leads.filter((lead) => lead.status === "new").length,
@@ -153,7 +170,7 @@ export default function LeadOverview({ leads, now }: { leads: Lead[]; now: numbe
           </div>
           <div className="overview-actions">
             <span className="overview-period">All time</span>
-            <LeadExport />
+            <LeadExport href={exportHref} filenamePrefix={exportFilenamePrefix} />
           </div>
         </div>
 
@@ -169,7 +186,7 @@ export default function LeadOverview({ leads, now }: { leads: Lead[]; now: numbe
           ))}
         </div>
 
-        <LeadSearchBar />
+        <LeadSearchBar placeholder={searchPlaceholder} />
       </div>
     </section>
   );

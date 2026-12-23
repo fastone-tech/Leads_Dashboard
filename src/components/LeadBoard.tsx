@@ -1,10 +1,11 @@
 "use client";
 
-import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useEffect, useMemo, useRef, useState } from "react";
-import type { Lead, LeadStatus } from "@/lib/types";
+import { formatDate } from "@/lib/format";
+import type { Lead, LeadStatus, NotificationLog } from "@/lib/types";
 import RoundedSelect from "./RoundedSelect";
+import SubmissionDrawer from "./SubmissionDrawer";
 import { useLeadSearch } from "./LeadSearch";
 
 const columns: Array<{ status: LeadStatus; title: string; hint: string }> = [
@@ -105,7 +106,15 @@ function CardBody({ lead }: { lead: Lead }) {
   );
 }
 
-export default function LeadBoard({ leads: initialLeads }: { leads: Lead[] }) {
+export default function LeadBoard({
+  leads: initialLeads,
+  logs,
+  initialOpenId,
+}: {
+  leads: Lead[];
+  logs: NotificationLog[];
+  initialOpenId?: string;
+}) {
   const router = useRouter();
   const [leads, setLeads] = useState(initialLeads);
   const [sourceLeads, setSourceLeads] = useState(initialLeads);
@@ -113,6 +122,9 @@ export default function LeadBoard({ leads: initialLeads }: { leads: Lead[] }) {
     setSourceLeads(initialLeads);
     setLeads(initialLeads);
   }
+  const [selectedId, setSelectedId] = useState<string | null>(
+    initialOpenId && initialLeads.some((lead) => lead.id === initialOpenId) ? initialOpenId : null,
+  );
   const { query } = useLeadSearch();
   const [moved, setMoved] = useState<Record<string, { status: LeadStatus; token: number }>>({});
   const [drag, setDrag] = useState<DragState | null>(null);
@@ -310,6 +322,12 @@ export default function LeadBoard({ leads: initialLeads }: { leads: Lead[] }) {
   }
 
   const draggedLead = drag ? leads.find((lead) => lead.id === drag.id) : null;
+  const selectedLead = selectedId ? leads.find((lead) => lead.id === selectedId) ?? null : null;
+
+  function closeDrawer() {
+    setSelectedId(null);
+    if (initialOpenId) router.replace("/");
+  }
 
   return (
     <div className="board-wrap">
@@ -354,24 +372,24 @@ export default function LeadBoard({ leads: initialLeads }: { leads: Lead[] }) {
                       onPointerDown={(event) => onPointerDown(lead.id, event)}
                       onClick={() => {
                         if (suppressClick.current) return;
-                        router.push(`/leads/${lead.id}`);
+                        setSelectedId(lead.id);
                       }}
                     >
                       <div className={lifted ? "lead-card-placeholder" : "lead-card-content"}>
                         <CardSummary
                           lead={lead}
                           title={
-                            <Link
-                              href={`/leads/${lead.id}`}
+                            <button
+                              type="button"
                               className="card-title"
-                              draggable={false}
                               onClick={(event) => {
                                 event.stopPropagation();
-                                if (suppressClick.current) event.preventDefault();
+                                if (suppressClick.current) return;
+                                setSelectedId(lead.id);
                               }}
                             >
                               {lead.firstName} {lead.lastName}
-                            </Link>
+                            </button>
                           }
                         />
                         <CardFooter>
@@ -417,6 +435,42 @@ export default function LeadBoard({ leads: initialLeads }: { leads: Lead[] }) {
         >
           <CardBody lead={draggedLead} />
         </div>
+      )}
+
+      {selectedLead && (
+        <SubmissionDrawer
+          title={`${selectedLead.firstName} ${selectedLead.lastName}`}
+          status={selectedLead.status}
+          statusId={selectedLead.id}
+          statusEndpoint={`/api/admin/leads/${selectedLead.id}`}
+          rows={[
+            { label: "First name", value: selectedLead.firstName },
+            { label: "Last name", value: selectedLead.lastName },
+            { label: "Email", value: selectedLead.email, href: `mailto:${selectedLead.email}` },
+            {
+              label: "Phone",
+              value: selectedLead.phone,
+              href: `tel:${selectedLead.phone.replace(/[^\d+]/g, "")}`,
+            },
+            { label: "Country", value: selectedLead.country },
+            { label: "Account type", value: selectedLead.accountType },
+            { label: "Platform", value: selectedLead.platform },
+            { label: "Notes", value: selectedLead.notes || "—" },
+            { label: "Consent", value: selectedLead.consent ? "Agreed to be contacted" : "Not given" },
+            { label: "Source", value: selectedLead.source },
+            { label: "Received", value: `${formatDate(selectedLead.createdAt)} (Dubai time)` },
+            { label: "Last updated", value: `${formatDate(selectedLead.updatedAt)} (Dubai time)` },
+          ]}
+          logs={logs.filter((log) => log.leadId === selectedLead.id)}
+          onClose={closeDrawer}
+          onStatusChange={(status) => {
+            setLeads((items) =>
+              items.map((lead) =>
+                lead.id === selectedLead.id ? { ...lead, status, updatedAt: new Date().toISOString() } : lead,
+              ),
+            );
+          }}
+        />
       )}
     </div>
   );

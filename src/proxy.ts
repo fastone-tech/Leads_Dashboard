@@ -27,7 +27,7 @@ function localStoreEnabled() {
   return true;
 }
 
-const PUBLIC_PATHS = ["/login", "/api/leads", "/api/auth/login"];
+const PUBLIC_PATHS = ["/login", "/api/leads", "/api/fogm-com/contact", "/api/fogm-com/callback", "/api/auth/login"];
 
 function withSecurityHeaders(response: NextResponse) {
   response.headers.set("X-Frame-Options", "DENY");

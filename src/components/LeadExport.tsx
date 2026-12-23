@@ -11,7 +11,13 @@ const formats = [
 
 type ExportFormat = (typeof formats)[number]["value"];
 
-export default function LeadExport() {
+export default function LeadExport({
+  href = "/api/admin/leads/export",
+  filenamePrefix = "fogm-leads",
+}: {
+  href?: string;
+  filenamePrefix?: string;
+}) {
   const titleId = useId();
   const closeRef = useRef<HTMLButtonElement>(null);
   const [open, setOpen] = useState(false);
@@ -38,7 +44,7 @@ export default function LeadExport() {
     setBusy(true);
     setError("");
     try {
-      const response = await fetch(`/api/admin/leads/export?format=${format}`);
+      const response = await fetch(`${href || "/api/admin/leads/export"}?format=${format}`);
       if (!response.ok) {
         const data = await response.json().catch(() => ({}));
         throw new Error(data.message || "The leads could not be exported.");
@@ -48,7 +54,7 @@ export default function LeadExport() {
       const url = URL.createObjectURL(blob);
       const link = document.createElement("a");
       link.href = url;
-      link.download = match?.[1] || `fogm-leads.${format === "excel" ? "xls" : format}`;
+      link.download = match?.[1] || `${filenamePrefix || "fogm-leads"}.${format === "excel" ? "xls" : format}`;
       link.click();
       URL.revokeObjectURL(url);
       setOpen(false);

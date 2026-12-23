@@ -4,24 +4,31 @@ import path from "node:path";
 import { randomUUID } from "node:crypto";
 import {
   DEFAULT_CONFIRMATION_TEMPLATE,
+  DEFAULT_FOGM_COM_CONFIRMATION_TEMPLATE,
+  DEFAULT_FOGM_COM_TEMPLATE,
   DEFAULT_SETTINGS,
   DEFAULT_TEMPLATE,
   normalizeSettings,
+  type FogmComInquiry,
   type Lead,
   type LeadStatus,
   type NotificationLog,
   type NotificationSettings,
   type NotificationTemplate,
 } from "./types";
-import type { LeadInput } from "./validation";
+import type { FogmComCallbackInput, FogmComContactInput, LeadInput } from "./validation";
 
 type RateLimit = { count: number; windowStart: number };
 
 type LocalDb = {
   leads: Lead[];
+  fogmComInquiries: FogmComInquiry[];
   settings: NotificationSettings;
+  fogmComSettings: NotificationSettings;
   template: NotificationTemplate;
   confirmationTemplate: NotificationTemplate;
+  fogmComTemplate: NotificationTemplate;
+  fogmComConfirmationTemplate: NotificationTemplate;
   logs: NotificationLog[];
   rateLimits: Record<string, RateLimit>;
 };
@@ -32,9 +39,13 @@ let queue: Promise<unknown> = Promise.resolve();
 function emptyDb(): LocalDb {
   return {
     leads: [],
+    fogmComInquiries: [],
     settings: { ...DEFAULT_SETTINGS, recipients: [...DEFAULT_SETTINGS.recipients] },
+    fogmComSettings: { ...DEFAULT_SETTINGS, recipients: [...DEFAULT_SETTINGS.recipients] },
     template: { ...DEFAULT_TEMPLATE },
     confirmationTemplate: { ...DEFAULT_CONFIRMATION_TEMPLATE },
+    fogmComTemplate: { ...DEFAULT_FOGM_COM_TEMPLATE },
+    fogmComConfirmationTemplate: { ...DEFAULT_FOGM_COM_CONFIRMATION_TEMPLATE },
     logs: [],
     rateLimits: {},
   };
@@ -43,7 +54,20 @@ function emptyDb(): LocalDb {
 async function readDb(): Promise<LocalDb> {
   try {
     const raw = await readFile(filePath, "utf8");
-    return { ...emptyDb(), ...(JSON.parse(raw) as LocalDb) };
+    const parsed = JSON.parse(raw) as LocalDb;
+    const settings = parsed.settings || emptyDb().settings;
+    const unsavedComSettings =
+      !parsed.fogmComSettings || parsed.fogmComSettings.updatedAt === new Date(0).toISOString();
+    return {
+      ...emptyDb(),
+      ...parsed,
+      fogmComInquiries: Array.isArray(parsed.fogmComInquiries) ? parsed.fogmComInquiries : [],
+      fogmComSettings: unsavedComSettings
+        ? { ...settings, recipients: [...settings.recipients] }
+        : parsed.fogmComSettings,
+      fogmComTemplate: parsed.fogmComTemplate || { ...DEFAULT_FOGM_COM_TEMPLATE },
+      fogmComConfirmationTemplate: parsed.fogmComConfirmationTemplate || { ...DEFAULT_FOGM_COM_CONFIRMATION_TEMPLATE },
+    };
   } catch (error) {
     if ((error as NodeJS.ErrnoException).code === "ENOENT") return emptyDb();
     throw error;
@@ -113,14 +137,89 @@ export async function localUpdateLeadStatus(id: string, status: LeadStatus): Pro
   });
 }
 
+function insertFogmComInquiry(
+  db: LocalDb,
+  inquiry: Omit<FogmComInquiry, "id" | "status" | "createdAt" | "updatedAt">,
+): FogmComInquiry {
+  const now = new Date().toISOString();
+  const record: FogmComInquiry = {
+    ...inquiry,
+    id: randomUUID(),
+    status: "new",
+    createdAt: now,
+    updatedAt: now,
+  };
+  db.fogmComInquiries.unshift(record);
+  return record;
+}
+
+export async function localInsertFogmComContact(input: FogmComContactInput): Promise<FogmComInquiry> {
+  return withDb((db) =>
+    insertFogmComInquiry(db, {
+      formType: "contact",
+      name: input.name,
+      email: input.email,
+      phone: input.phone,
+      country: input.country,
+      topic: input.topic,
+      message: input.message,
+      source: "FOGM.COM website — Contact form",
+    }),
+  );
+}
+
+export async function localInsertFogmComCallback(input: FogmComCallbackInput): Promise<FogmComInquiry> {
+  return withDb((db) =>
+    insertFogmComInquiry(db, {
+      formType: "callback",
+      name: input.name,
+      email: "",
+      phone: input.phone,
+      country: "",
+      topic: "",
+      message: input.message,
+      source: "FOGM.COM website — Call back form",
+    }),
+  );
+}
+
+export async function localListFogmComInquiries(): Promise<FogmComInquiry[]> {
+  return withDb((db) => [...db.fogmComInquiries]);
+}
+
+export async function localGetFogmComInquiry(id: string): Promise<FogmComInquiry | null> {
+  return withDb((db) => db.fogmComInquiries.find((item) => item.id === id) ?? null);
+}
+
+export async function localUpdateFogmComInquiryStatus(id: string, status: LeadStatus): Promise<FogmComInquiry | null> {
+  return withDb((db) => {
+    const inquiry = db.fogmComInquiries.find((item) => item.id === id);
+    if (!inquiry) return null;
+    inquiry.status = status;
+    inquiry.updatedAt = new Date().toISOString();
+    return inquiry;
+  });
+}
+
 export async function localGetSettings(): Promise<NotificationSettings> {
   return withDb((db) => normalizeSettings(db.settings));
+}
+
+export async function localGetFogmComSettings(): Promise<NotificationSettings> {
+  return withDb((db) => normalizeSettings(db.fogmComSettings));
 }
 
 export async function localSaveSettings(settings: Omit<NotificationSettings, "updatedAt">) {
   return withDb((db) => {
     db.settings = { ...settings, updatedAt: new Date().toISOString() };
     return db.settings;
+  });
+}
+
+export async function localSaveFogmComSettings(settings: Omit<NotificationSettings, "updatedAt">) {
+  return withDb((db) => {
+    db.fogmComSettings = { ...settings, updatedAt: new Date().toISOString() };
+    return db.fogmComSettings;
   });
 }
 
@@ -143,6 +242,28 @@ export async function localSaveConfirmationTemplate(template: Pick<NotificationT
   return withDb((db) => {
     db.confirmationTemplate = { ...template, updatedAt: new Date().toISOString() };
     return db.confirmationTemplate;
+  });
+}
+
+export async function localGetFogmComTemplate(): Promise<NotificationTemplate> {
+  return withDb((db) => db.fogmComTemplate || { ...DEFAULT_FOGM_COM_TEMPLATE });
+}
+
+export async function localGetFogmComConfirmationTemplate(): Promise<NotificationTemplate> {
+  return withDb((db) => db.fogmComConfirmationTemplate || { ...DEFAULT_FOGM_COM_CONFIRMATION_TEMPLATE });
+}
+
+export async function localSaveFogmComTemplate(template: Pick<NotificationTemplate, "subject" | "bodyHtml">) {
+  return withDb((db) => {
+    db.fogmComTemplate = { ...template, updatedAt: new Date().toISOString() };
+    return db.fogmComTemplate;
+  });
+}
+
+export async function localSaveFogmComConfirmationTemplate(template: Pick<NotificationTemplate, "subject" | "bodyHtml">) {
+  return withDb((db) => {
+    db.fogmComConfirmationTemplate = { ...template, updatedAt: new Date().toISOString() };
+    return db.fogmComConfirmationTemplate;
   });
 }
 

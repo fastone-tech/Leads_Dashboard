@@ -18,7 +18,7 @@ export function useLeadSearch() {
   return context;
 }
 
-export default function LeadSearchBar() {
+export default function LeadSearchBar({ placeholder = "Search name, email, phone, or country" }: { placeholder?: string }) {
   const { query, setQuery } = useLeadSearch();
 
   return (
@@ -32,7 +32,7 @@ export default function LeadSearchBar() {
           type="search"
           value={query}
           onChange={(event) => setQuery(event.target.value)}
-          placeholder="Search name, email, phone, or country"
+          placeholder={placeholder}
           aria-label="Search leads"
         />
       </label>

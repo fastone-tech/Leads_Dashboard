@@ -8,7 +8,7 @@ import {
   type NotificationSettings,
   type NotificationTemplate,
 } from "@/lib/types";
-import NotificationPreview, { ChannelPreview } from "./NotificationPreview";
+import NotificationPreview, { ChannelPreview, sampleFogmComInquiry, sampleLead } from "./NotificationPreview";
 
 type MethodId = "email" | ExtraNotificationMethod;
 
@@ -111,11 +111,16 @@ export default function SettingsForm({
   settings,
   smtpReady,
   template,
+  settingsEndpoint = "/api/admin/settings",
+  site = "fogm.ae",
 }: {
   settings: NotificationSettings;
   smtpReady: boolean;
   template: NotificationTemplate;
+  settingsEndpoint?: string;
+  site?: "fogm.ae" | "fogm.com";
 }) {
+  const sample = site === "fogm.com" ? sampleFogmComInquiry : sampleLead;
   const router = useRouter();
   const titleId = useId();
   const closeRef = useRef<HTMLButtonElement>(null);
@@ -178,7 +183,7 @@ export default function SettingsForm({
   }
 
   async function persist(next: ReturnType<typeof snapshot>) {
-    const response = await fetch("/api/admin/settings", {
+    const response = await fetch(settingsEndpoint, {
       method: "PUT",
       headers: { "Content-Type": "application/json" },
       body: JSON.stringify(next),
@@ -403,12 +408,14 @@ export default function SettingsForm({
                   fromName={fromName}
                   recipients={recipientList}
                   emailEnabled={emailEnabled}
+                  sample={sample}
                 />
               ) : (
                 <ChannelPreview
                   name={methodMeta[openMethod].name}
                   enabled={enabledFor(openMethod)}
                   pending={methodMeta[openMethod].pending}
+                  sample={sample}
                 />
               )}
 
