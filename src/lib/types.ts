@@ -47,6 +47,7 @@ export type NotificationSettings = {
   addedMethods: ExtraNotificationMethod[];
   recipients: string[];
   fromName: string;
+  fromEmail: string;
   updatedAt: string;
 };
 
@@ -284,6 +285,7 @@ export const DEFAULT_SETTINGS: NotificationSettings = {
   addedMethods: ["telegram"],
   recipients: ["support@fogm.com"],
   fromName: "FOGM Inquiries",
+  fromEmail: "",
   updatedAt: new Date(0).toISOString(),
 };
 
@@ -304,6 +306,7 @@ export function normalizeSettings(settings: Partial<NotificationSettings> | null
     addedMethods: normalizeAddedMethods(settings?.addedMethods),
     recipients: settings?.recipients?.length ? settings.recipients : [...DEFAULT_SETTINGS.recipients],
     fromName: settings?.fromName || DEFAULT_SETTINGS.fromName,
+    fromEmail: settings?.fromEmail ?? DEFAULT_SETTINGS.fromEmail,
     updatedAt: settings?.updatedAt || DEFAULT_SETTINGS.updatedAt,
   };
 }

@@ -18,7 +18,7 @@ import {
   type NotificationTemplate,
   type TemplateKind,
 } from "./types";
-import type { FogmComCallbackInput, FogmComContactInput, LeadInput } from "./validation";
+import type { AeCallbackInput, FogmComCallbackInput, FogmComContactInput, LeadInput } from "./validation";
 
 type LeadRow = {
   id: string;
@@ -99,6 +99,14 @@ function localEnabled() {
   return isLocalStore();
 }
 
+function splitCallbackName(name: string) {
+  const parts = name.trim().split(/\s+/).filter(Boolean);
+  return {
+    firstName: (parts[0] || name).slice(0, 80),
+    lastName: (parts.slice(1).join(" ") || "—").slice(0, 80),
+  };
+}
+
 export async function insertLead(input: LeadInput): Promise<Lead> {
   if (localEnabled()) return local.localInsertLead(input);
   const supabase = createServiceClient();
@@ -120,6 +128,25 @@ export async function insertLead(input: LeadInput): Promise<Lead> {
     .single();
   if (error) throw new Error(error.message);
   return mapLead(data as LeadRow);
+}
+
+export async function insertAeCallback(input: AeCallbackInput): Promise<Lead> {
+  const names = splitCallbackName(input.name);
+  const leadInput: LeadInput = {
+    firstName: names.firstName,
+    lastName: names.lastName,
+    email: "",
+    phone: input.phone,
+    country: input.country,
+    accountType: input.topic,
+    platform: "Call back",
+    notes: input.message || "Call back requested.",
+    consent: true,
+    company: input.company,
+    captchaToken: input.captchaToken,
+    source: "FOGM website — Call back form",
+  };
+  return insertLead(leadInput);
 }
 
 export async function listLeads(): Promise<Lead[]> {
@@ -186,9 +213,9 @@ export async function insertFogmComCallback(input: FogmComCallbackInput): Promis
       name: input.name,
       email: "",
       phone: input.phone,
-      country: "",
-      topic: "",
-      message: input.message,
+      country: input.country,
+      topic: input.topic,
+      message: input.message || "Call back requested.",
       source: "FOGM.COM website — Call back form",
     })
     .select("*")
@@ -251,6 +278,7 @@ export async function getSettings(): Promise<NotificationSettings> {
     addedMethods: data.added_methods,
     recipients: data.recipients,
     fromName: data.from_name,
+    fromEmail: data.from_email,
     updatedAt: data.updated_at,
   });
 }
@@ -276,6 +304,7 @@ export async function getFogmComSettings(): Promise<NotificationSettings> {
     addedMethods: data.added_methods,
     recipients: data.recipients,
     fromName: data.from_name,
+    fromEmail: data.from_email,
     updatedAt: data.updated_at,
   });
 }
@@ -296,6 +325,7 @@ export async function saveSettings(settings: Omit<NotificationSettings, "updated
       added_methods: settings.addedMethods,
       recipients: settings.recipients,
       from_name: settings.fromName,
+      from_email: settings.fromEmail,
       updated_at: new Date().toISOString(),
     })
     .eq("id", 1)
@@ -323,6 +353,7 @@ export async function saveFogmComSettings(settings: Omit<NotificationSettings, "
       added_methods: settings.addedMethods,
       recipients: settings.recipients,
       from_name: settings.fromName,
+      from_email: settings.fromEmail,
       updated_at: new Date().toISOString(),
     })
     .select("*")

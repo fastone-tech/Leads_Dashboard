@@ -1,6 +1,6 @@
 import "server-only";
 import nodemailer from "nodemailer";
-import { smtpConfigured } from "./config";
+import { smtpConfigured, smtpCredentials, type SmtpSite } from "./config";
 import {
   addLog,
   getConfirmationTemplate,
@@ -15,6 +15,26 @@ import type { FogmComInquiry, Lead } from "./types";
 
 function stripHeaderBreaks(value: string) {
   return value.replace(/[\r\n]+/g, " ").trim();
+}
+
+function mailerFor(site: SmtpSite, fromName: string, fromEmail: string) {
+  const credentials = smtpCredentials(site);
+  const fromAddress = stripHeaderBreaks(fromEmail) || credentials.user;
+  const host = process.env.SMTP_HOST || "smtp.gmail.com";
+  const port = Number(process.env.SMTP_PORT || 465);
+  return {
+    fromAddress,
+    fromHeader: `"${fromName}" <${fromAddress}>`,
+    transporter: nodemailer.createTransport({
+      host,
+      port,
+      secure: port === 465,
+      auth: {
+        user: credentials.user,
+        pass: credentials.pass,
+      },
+    }),
+  };
 }
 
 function htmlToText(html: string) {
@@ -78,7 +98,7 @@ export async function notifyLead(lead: Lead) {
     "WhatsApp alerts are not connected yet.",
   );
 
-  if (!smtpConfigured()) {
+  if (!smtpConfigured("fogm.ae")) {
     if (settings.emailEnabled) {
       await addLog({
         leadId: lead.id,
@@ -88,29 +108,20 @@ export async function notifyLead(lead: Lead) {
         error: "Gmail SMTP is not configured.",
       });
     }
-    await addLog({
-      leadId: lead.id,
-      channel: "confirmation",
-      recipient: lead.email,
-      status: "failed",
-      error: "Gmail SMTP is not configured.",
-    });
+    if (lead.email) {
+      await addLog({
+        leadId: lead.id,
+        channel: "confirmation",
+        recipient: lead.email,
+        status: "failed",
+        error: "Gmail SMTP is not configured.",
+      });
+    }
     return;
   }
 
-  const fromAddress = process.env.SMTP_USER as string;
   const fromName = stripHeaderBreaks(settings.fromName).replaceAll('"', "");
-  const host = process.env.SMTP_HOST || "smtp.gmail.com";
-  const port = Number(process.env.SMTP_PORT || 465);
-  const transporter = nodemailer.createTransport({
-    host,
-    port,
-    secure: port === 465,
-    auth: {
-      user: process.env.SMTP_USER,
-      pass: (process.env.SMTP_APP_PASSWORD || "").replace(/\s+/g, ""),
-    },
-  });
+  const { fromAddress, fromHeader, transporter } = mailerFor("fogm.ae", fromName, settings.fromEmail);
 
   if (!settings.emailEnabled) {
     await addLog({
@@ -128,9 +139,9 @@ export async function notifyLead(lead: Lead) {
     for (const recipient of settings.recipients) {
       try {
         await transporter.sendMail({
-          from: `"${fromName}" <${fromAddress}>`,
+          from: fromHeader,
           to: recipient,
-          replyTo: lead.email,
+          replyTo: lead.email || undefined,
           subject,
           html,
           text: htmlToText(html),
@@ -155,12 +166,14 @@ export async function notifyLead(lead: Lead) {
     }
   }
 
+  if (!lead.email) return;
+
   const confirmation = await getConfirmationTemplate();
   const confirmationSubject = stripHeaderBreaks(renderTemplate(confirmation.subject, lead, false));
   const confirmationHtml = renderTemplate(confirmation.bodyHtml, lead, true);
   try {
     await transporter.sendMail({
-      from: `"${fromName}" <${fromAddress}>`,
+      from: fromHeader,
       to: lead.email,
       replyTo: settings.recipients[0] || fromAddress,
       subject: confirmationSubject,
@@ -217,7 +230,7 @@ export async function notifyFogmComInquiry(inquiry: FogmComInquiry) {
     "WhatsApp alerts are not connected yet.",
   );
 
-  if (!smtpConfigured()) {
+  if (!smtpConfigured("fogm.com")) {
     if (settings.emailEnabled) {
       await addLog({
         leadId: inquiry.id,
@@ -239,19 +252,8 @@ export async function notifyFogmComInquiry(inquiry: FogmComInquiry) {
     return;
   }
 
-  const fromAddress = process.env.SMTP_USER as string;
   const fromName = stripHeaderBreaks(settings.fromName).replaceAll('"', "");
-  const host = process.env.SMTP_HOST || "smtp.gmail.com";
-  const port = Number(process.env.SMTP_PORT || 465);
-  const transporter = nodemailer.createTransport({
-    host,
-    port,
-    secure: port === 465,
-    auth: {
-      user: process.env.SMTP_USER,
-      pass: (process.env.SMTP_APP_PASSWORD || "").replace(/\s+/g, ""),
-    },
-  });
+  const { fromAddress, fromHeader, transporter } = mailerFor("fogm.com", fromName, settings.fromEmail);
 
   if (!settings.emailEnabled) {
     await addLog({
@@ -269,7 +271,7 @@ export async function notifyFogmComInquiry(inquiry: FogmComInquiry) {
     for (const recipient of settings.recipients) {
       try {
         await transporter.sendMail({
-          from: `"${fromName}" <${fromAddress}>`,
+          from: fromHeader,
           to: recipient,
           replyTo: inquiry.email || undefined,
           subject,
@@ -303,7 +305,7 @@ export async function notifyFogmComInquiry(inquiry: FogmComInquiry) {
   const confirmationHtml = renderTemplate(confirmation.bodyHtml, inquiry, true);
   try {
     await transporter.sendMail({
-      from: `"${fromName}" <${fromAddress}>`,
+      from: fromHeader,
       to: inquiry.email,
       replyTo: settings.recipients[0] || fromAddress,
       subject: confirmationSubject,

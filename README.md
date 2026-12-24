@@ -50,7 +50,7 @@ If Gmail SMTP is not configured, submissions are still saved and the delivery lo
 
 - Row level security is enabled and forced on every inquiry table. Anonymous visitors cannot read leads.
 - The service role key and Gmail app password are used only on the server.
-- The public ingest endpoint accepts requests only from `ALLOWED_ORIGINS`, validates fields, ignores honeypot submissions, and limits repeated requests by IP.
+- The public ingest endpoints accept requests only from `ALLOWED_ORIGINS`, validate fields, ignore honeypot submissions, require a Cloudflare Turnstile captcha, allow 2 attempts per IP every 10 minutes, and allow one successful submission per IP per form each day.
 - Admin changes require a signed-in administrator and a same-origin request.
 - Submitted values are escaped before insertion into HTML email.
 - Responses include headers that block framing and MIME sniffing.
@@ -77,14 +77,16 @@ If Gmail SMTP is not configured, submissions are still saved and the delivery lo
    - `NEXT_PUBLIC_SUPABASE_ANON_KEY`
    - `SUPABASE_SERVICE_ROLE_KEY`
    - `ALLOWED_ORIGINS`, including the live marketing site origins
+   - `TURNSTILE_SECRET_KEY`
    - `SESSION_SECRET`
    - `RATE_LIMIT_SALT`
    - `SMTP_HOST=smtp.gmail.com`
    - `SMTP_PORT=465`
-   - `SMTP_USER`
-   - `SMTP_APP_PASSWORD`
+   - `SMTP_USER` and `SMTP_APP_PASSWORD` as a shared fallback
+   - `SMTP_USER_AE` and `SMTP_APP_PASSWORD_AE` for FOGM.AE mail
+   - `SMTP_USER_COM` and `SMTP_APP_PASSWORD_COM` for FOGM.COM mail
 8. Do not set `LEADS_DATA_STORE=local` in production. Vercel's filesystem is temporary.
-9. Deploy, then set the marketing site build variable `VITE_LEADS_API_URL` to the dashboard URL, for example `https://your-dashboard.vercel.app`, and rebuild the marketing site.
+9. Deploy, then set the marketing site build variables `VITE_LEADS_API_URL` to the dashboard URL, for example `https://your-dashboard.vercel.app`, and `VITE_TURNSTILE_SITE_KEY` to the Turnstile site key, then rebuild the marketing site.
 10. Sign in to the dashboard and confirm the notification recipients under Notifications.
 
 Gmail limits how many messages an account can send each day. That limit is sufficient for lead alerts.

@@ -1,5 +1,6 @@
 import { createHash } from "node:crypto";
 import { NextResponse } from "next/server";
+import { verifyTurnstile } from "@/lib/captcha";
 import { allowedOrigins } from "@/lib/config";
 import { clientIp } from "@/lib/request-security";
 import { checkRateLimit } from "@/lib/store";
@@ -63,11 +64,32 @@ export async function readPublicJson(request: Request, headers: Headers) {
   }
 }
 
+export async function rejectInvalidCaptcha(request: Request, token: string, headers: Headers) {
+  const valid = await verifyTurnstile(token, request);
+  if (valid) return null;
+  return NextResponse.json(
+    { ok: false, message: "Please complete the captcha and try again." },
+    { status: 400, headers },
+  );
+}
+
 export async function enforceIngestRateLimit(request: Request, bucket: string, headers: Headers) {
-  const allowed = await checkRateLimit(`${bucket}:${hashRateKey(clientIp(request))}`, 5, 10 * 60);
+  const allowed = await checkRateLimit(`${bucket}:${hashRateKey(clientIp(request))}`, 2, 10 * 60);
   if (allowed) return null;
   return NextResponse.json(
     { ok: false, message: "Too many requests. Please try again later." },
+    { status: 429, headers },
+  );
+}
+
+export async function enforceOneSubmissionPerIp(request: Request, bucket: string, headers: Headers) {
+  const allowed = await checkRateLimit(`once:${bucket}:${hashRateKey(clientIp(request))}`, 1, 24 * 60 * 60);
+  if (allowed) return null;
+  return NextResponse.json(
+    {
+      ok: false,
+      message: "This form was already submitted from your network. Please try again tomorrow or email us directly.",
+    },
     { status: 429, headers },
   );
 }

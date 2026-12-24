@@ -175,9 +175,9 @@ export async function localInsertFogmComCallback(input: FogmComCallbackInput): P
       name: input.name,
       email: "",
       phone: input.phone,
-      country: "",
-      topic: "",
-      message: input.message,
+      country: input.country,
+      topic: input.topic,
+      message: input.message || "Call back requested.",
       source: "FOGM.COM website — Call back form",
     }),
   );

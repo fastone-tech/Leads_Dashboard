@@ -18,6 +18,7 @@ export const leadInputSchema = z.object({
   notes: text(2000).optional().default(""),
   consent: z.literal(true, { error: "Please confirm you agree to be contacted." }),
   company: z.string().max(200).optional().default(""),
+  captchaToken: z.string().trim().max(4000).optional().default(""),
   source: text(120).optional().default("FOGM website — Open an Account form"),
 });
 
@@ -36,17 +37,24 @@ export const fogmComContactSchema = z.object({
   topic: text(80).pipe(z.string().min(1, "Select a topic.")),
   message: text(2000).pipe(z.string().min(1, "Please write a message.")),
   company: z.string().max(200).optional().default(""),
+  captchaToken: z.string().trim().max(4000).optional().default(""),
 });
 
 export const fogmComCallbackSchema = z.object({
   name: text(120).pipe(z.string().min(1, "Enter your full name.")),
   phone: text(40).refine((value) => value.replace(/\D/g, "").length >= 7, "Enter the number we should call."),
-  message: text(2000).pipe(z.string().min(1, "Please tell us what you would like to ask.")),
+  country: text(80).pipe(z.string().min(1, "Enter your country.")),
+  topic: text(80).pipe(z.string().min(1, "Select a topic.")),
+  message: text(2000).optional().default(""),
   company: z.string().max(200).optional().default(""),
+  captchaToken: z.string().trim().max(4000).optional().default(""),
 });
+
+export const aeCallbackSchema = fogmComCallbackSchema;
 
 export type FogmComContactInput = z.infer<typeof fogmComContactSchema>;
 export type FogmComCallbackInput = z.infer<typeof fogmComCallbackSchema>;
+export type AeCallbackInput = z.infer<typeof aeCallbackSchema>;
 
 export const statusSchema = z.object({
   status: z.enum(["new", "contacted", "closed"]),
@@ -62,6 +70,13 @@ export const settingsSchema = z.object({
   whatsappNumber: text(40).optional().default(""),
   addedMethods: z.array(z.enum(["telegram", "sms", "whatsapp"])).max(3).optional().default(["telegram"]),
   fromName: text(80).pipe(z.string().min(1, "Enter a sender name.")),
+  fromEmail: z
+    .string()
+    .trim()
+    .max(254)
+    .refine((value) => !value || z.string().email().safeParse(value).success, "Enter a valid sending email.")
+    .optional()
+    .default(""),
   recipients: z
     .array(z.string().trim().email())
     .min(1, "Add at least one recipient.")

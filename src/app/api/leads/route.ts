@@ -1,66 +1,31 @@
-import { createHash } from "node:crypto";
 import { NextResponse } from "next/server";
-import { allowedOrigins } from "@/lib/config";
 import { notifyLead } from "@/lib/email";
-import { checkRateLimit, insertLead } from "@/lib/store";
+import {
+  enforceIngestRateLimit,
+  enforceOneSubmissionPerIp,
+  handlePublicOptions,
+  readPublicJson,
+  rejectDisallowedOrigin,
+  rejectInvalidCaptcha,
+} from "@/lib/public-ingest";
+import { insertLead } from "@/lib/store";
 import { leadInputSchema } from "@/lib/validation";
 
 export const runtime = "nodejs";
 
-function corsHeaders(origin: string | null) {
-  const headers = new Headers({
-    "Access-Control-Allow-Methods": "POST, OPTIONS",
-    "Access-Control-Allow-Headers": "Content-Type",
-    Vary: "Origin",
-    "Cache-Control": "no-store",
-  });
-  if (origin && allowedOrigins().includes(origin)) {
-    headers.set("Access-Control-Allow-Origin", origin);
-  }
-  return headers;
-}
-
-function clientIp(request: Request) {
-  const forwarded = request.headers.get("x-forwarded-for");
-  if (forwarded) return forwarded.split(",")[0]?.trim() || "unknown";
-  return request.headers.get("x-real-ip") || "unknown";
-}
-
-function hashKey(value: string) {
-  const salt = process.env.RATE_LIMIT_SALT || process.env.SESSION_SECRET || "inquiry-leads";
-  return createHash("sha256").update(`${salt}:${value}`).digest("hex");
-}
-
 export async function OPTIONS(request: Request) {
-  const origin = request.headers.get("origin");
-  const headers = corsHeaders(origin);
-  if (origin && !allowedOrigins().includes(origin)) {
-    return new NextResponse(null, { status: 403, headers });
-  }
-  return new NextResponse(null, { status: 204, headers });
+  return handlePublicOptions(request);
 }
 
 export async function POST(request: Request) {
-  const origin = request.headers.get("origin");
-  const headers = corsHeaders(origin);
+  const access = rejectDisallowedOrigin(request);
+  if (access.response) return access.response;
+  const { headers } = access;
 
-  if (!origin || !allowedOrigins().includes(origin)) {
-    return NextResponse.json({ ok: false, message: "Origin is not allowed." }, { status: 403, headers });
-  }
+  const payload = await readPublicJson(request, headers);
+  if (payload.response) return payload.response;
 
-  const length = Number(request.headers.get("content-length") || 0);
-  if (length > 20_000) {
-    return NextResponse.json({ ok: false, message: "Request is too large." }, { status: 413, headers });
-  }
-
-  let body: unknown;
-  try {
-    body = await request.json();
-  } catch {
-    return NextResponse.json({ ok: false, message: "Invalid request." }, { status: 400, headers });
-  }
-
-  const parsed = leadInputSchema.safeParse(body);
+  const parsed = leadInputSchema.safeParse(payload.body);
   if (!parsed.success) {
     return NextResponse.json(
       { ok: false, message: parsed.error.issues[0]?.message || "Please check the form." },
@@ -73,13 +38,14 @@ export async function POST(request: Request) {
   }
 
   try {
-    const allowed = await checkRateLimit(`ingest:${hashKey(clientIp(request))}`, 5, 10 * 60);
-    if (!allowed) {
-      return NextResponse.json(
-        { ok: false, message: "Too many requests. Please try again later." },
-        { status: 429, headers },
-      );
-    }
+    const captchaRejected = await rejectInvalidCaptcha(request, parsed.data.captchaToken, headers);
+    if (captchaRejected) return captchaRejected;
+
+    const limited = await enforceIngestRateLimit(request, "ingest", headers);
+    if (limited) return limited;
+
+    const alreadySubmitted = await enforceOneSubmissionPerIp(request, "ingest", headers);
+    if (alreadySubmitted) return alreadySubmitted;
 
     const lead = await insertLead(parsed.data);
     try {

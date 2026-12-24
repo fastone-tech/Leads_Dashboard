@@ -134,6 +134,7 @@ export default function SettingsForm({
   const [whatsappNumber, setWhatsappNumber] = useState(settings.whatsappNumber);
   const [addedMethods, setAddedMethods] = useState<ExtraNotificationMethod[]>(settings.addedMethods);
   const [fromName, setFromName] = useState(settings.fromName);
+  const [fromEmail, setFromEmail] = useState(settings.fromEmail);
   const [recipients, setRecipients] = useState(settings.recipients.join("\n"));
   const [openMethod, setOpenMethod] = useState<MethodId | null>(null);
   const [adding, setAdding] = useState(false);
@@ -177,6 +178,7 @@ export default function SettingsForm({
       whatsappNumber: whatsappNumber.trim(),
       addedMethods,
       fromName,
+      fromEmail: fromEmail.trim(),
       recipients: recipientList,
       ...overrides,
     };
@@ -309,7 +311,7 @@ export default function SettingsForm({
       {!smtpReady && (
         <p className="alert alert-error">
           Gmail SMTP is not configured on the server. Submissions are still stored, and delivery attempts are
-          recorded as failed until SMTP_USER and SMTP_APP_PASSWORD are set.
+          recorded as failed until the Gmail account and app password for this site are set on the server.
         </p>
       )}
 
@@ -436,7 +438,20 @@ export default function SettingsForm({
                   <label className="field">
                     Sender name
                     <input value={fromName} maxLength={80} onChange={(event) => setFromName(event.target.value)} />
-                    <span className="hint">Shown as the name on notification emails. The sending address is the Gmail account configured on the server.</span>
+                    <span className="hint">Shown as the name on notification emails.</span>
+                  </label>
+                  <label className="field">
+                    Sending email
+                    <input
+                      type="email"
+                      value={fromEmail}
+                      maxLength={254}
+                      onChange={(event) => setFromEmail(event.target.value)}
+                      placeholder="Leave blank to use the Gmail account on the server"
+                    />
+                    <span className="hint">
+                      Address these emails are sent from. Use the Gmail account for this site, or a verified alias on that account.
+                    </span>
                   </label>
                   <label className="field">
                     Recipients
