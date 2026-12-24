@@ -7,10 +7,38 @@ import {
   type ExtraNotificationMethod,
   type NotificationSettings,
   type NotificationTemplate,
+  type TelegramTemplate,
 } from "@/lib/types";
 import NotificationPreview, { ChannelPreview, sampleFogmComInquiry, sampleLead } from "./NotificationPreview";
 
 type MethodId = "email" | ExtraNotificationMethod;
+
+const leadTelegramPlaceholders = [
+  "site",
+  "form",
+  "firstName",
+  "lastName",
+  "email",
+  "phone",
+  "country",
+  "accountType",
+  "platform",
+  "notes",
+  "source",
+];
+
+const inquiryTelegramPlaceholders = [
+  "site",
+  "form",
+  "name",
+  "email",
+  "phone",
+  "country",
+  "topic",
+  "message",
+  "formType",
+  "source",
+];
 
 const methodMeta: Record<
   MethodId,
@@ -112,17 +140,22 @@ export default function SettingsForm({
   smtpReady,
   telegramReady,
   template,
+  telegramTemplate,
   settingsEndpoint = "/api/admin/settings",
+  telegramTemplateEndpoint = "/api/admin/telegram-template",
   site = "fogm.ae",
 }: {
   settings: NotificationSettings;
   smtpReady: boolean;
   telegramReady: boolean;
   template: NotificationTemplate;
+  telegramTemplate: TelegramTemplate;
   settingsEndpoint?: string;
+  telegramTemplateEndpoint?: string;
   site?: "fogm.ae" | "fogm.com";
 }) {
   const sample = site === "fogm.com" ? sampleFogmComInquiry : sampleLead;
+  const telegramPlaceholders = site === "fogm.com" ? inquiryTelegramPlaceholders : leadTelegramPlaceholders;
   const router = useRouter();
   const titleId = useId();
   const closeRef = useRef<HTMLButtonElement>(null);
@@ -130,6 +163,7 @@ export default function SettingsForm({
   const [emailEnabled, setEmailEnabled] = useState(settings.emailEnabled);
   const [telegramEnabled, setTelegramEnabled] = useState(settings.telegramEnabled);
   const [telegramChatId, setTelegramChatId] = useState(settings.telegramChatId);
+  const [telegramBody, setTelegramBody] = useState(telegramTemplate.body);
   const [smsEnabled, setSmsEnabled] = useState(settings.smsEnabled);
   const [smsNumber, setSmsNumber] = useState(settings.smsNumber);
   const [whatsappEnabled, setWhatsappEnabled] = useState(settings.whatsappEnabled);
@@ -274,6 +308,18 @@ export default function SettingsForm({
     setError("");
     try {
       await persist(snapshot());
+      if (openMethod === "telegram") {
+        const response = await fetch(telegramTemplateEndpoint, {
+          method: "PUT",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({ body: telegramBody }),
+        });
+        const data = await response.json().catch(() => ({}));
+        if (!response.ok) {
+          throw new Error(data.message || "Telegram message could not be saved.");
+        }
+        router.refresh();
+      }
       setSaved(true);
       window.clearTimeout(timer.current);
       timer.current = window.setTimeout(() => setSaved(false), 2400);
@@ -440,6 +486,9 @@ export default function SettingsForm({
                       : methodMeta[openMethod].pending
                   }
                   sample={sample}
+                  telegramTemplate={openMethod === "telegram" ? telegramBody : undefined}
+                  onTelegramTemplateChange={openMethod === "telegram" ? setTelegramBody : undefined}
+                  placeholders={openMethod === "telegram" ? telegramPlaceholders : undefined}
                 />
               )}
 

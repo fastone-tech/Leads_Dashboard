@@ -1,42 +1,19 @@
 import "server-only";
 import { telegramBotToken } from "./config";
-import type { FogmComInquiry, Lead } from "./types";
+import { renderPlainTemplate } from "./template";
+import {
+  DEFAULT_FOGM_COM_TELEGRAM_TEMPLATE,
+  DEFAULT_TELEGRAM_TEMPLATE,
+  type FogmComInquiry,
+  type Lead,
+} from "./types";
 
-function line(label: string, value: string) {
-  const trimmed = value.trim();
-  return trimmed ? `${label}: ${trimmed}` : "";
+export function telegramLeadMessage(lead: Lead, template = DEFAULT_TELEGRAM_TEMPLATE.body) {
+  return renderPlainTemplate(template.trim() || DEFAULT_TELEGRAM_TEMPLATE.body, lead);
 }
 
-export function telegramLeadMessage(lead: Lead) {
-  return [
-    "New FOGM account request",
-    line("Name", `${lead.firstName} ${lead.lastName}`),
-    line("Email", lead.email),
-    line("Phone", lead.phone),
-    line("Country", lead.country),
-    line("Account type", lead.accountType),
-    line("Platform", lead.platform),
-    line("Notes", lead.notes),
-    line("Source", lead.source),
-  ]
-    .filter(Boolean)
-    .join("\n");
-}
-
-export function telegramInquiryMessage(inquiry: FogmComInquiry) {
-  const formLabel = inquiry.formType === "callback" ? "Call back" : "Contact";
-  return [
-    `New FOGM.COM ${formLabel.toLowerCase()} inquiry`,
-    line("Name", inquiry.name),
-    line("Email", inquiry.email),
-    line("Phone", inquiry.phone),
-    line("Country", inquiry.country),
-    line("Topic", inquiry.topic),
-    line("Message", inquiry.message),
-    line("Source", inquiry.source),
-  ]
-    .filter(Boolean)
-    .join("\n");
+export function telegramInquiryMessage(inquiry: FogmComInquiry, template = DEFAULT_FOGM_COM_TELEGRAM_TEMPLATE.body) {
+  return renderPlainTemplate(template.trim() || DEFAULT_FOGM_COM_TELEGRAM_TEMPLATE.body, inquiry);
 }
 
 export async function sendTelegramMessage(chatId: string, text: string) {
