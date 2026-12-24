@@ -25,10 +25,10 @@ const methodMeta: Record<
   },
   telegram: {
     name: "Telegram",
-    pending: "Telegram is switched on, but alerts are not connected yet so nothing is sent.",
+    pending: "A Telegram alert is sent to this chat ID when a new request arrives.",
     fieldLabel: "Chat ID",
-    fieldHint: "Saved for later. Telegram alerts are not sent yet.",
-    placeholder: "Optional until Telegram is connected",
+    fieldHint: "Open the bot in Telegram, tap Start, then paste the numeric chat ID here.",
+    placeholder: "123456789",
   },
   sms: {
     name: "SMS",
@@ -110,12 +110,14 @@ function MethodIcon({ id }: { id: MethodId }) {
 export default function SettingsForm({
   settings,
   smtpReady,
+  telegramReady,
   template,
   settingsEndpoint = "/api/admin/settings",
   site = "fogm.ae",
 }: {
   settings: NotificationSettings;
   smtpReady: boolean;
+  telegramReady: boolean;
   template: NotificationTemplate;
   settingsEndpoint?: string;
   site?: "fogm.ae" | "fogm.com";
@@ -289,6 +291,13 @@ export default function SettingsForm({
         ? "Send a Gmail notification when a new request arrives."
         : "Email is off. Settings stay available, and no email is sent.";
     }
+    if (method === "telegram") {
+      if (!telegramEnabled) return "Telegram is off. Settings stay available, and no alert is sent.";
+      if (!telegramReady) return "Telegram is on, but the bot token is not set on the server.";
+      return telegramChatId.trim()
+        ? "Send a Telegram notification when a new request arrives."
+        : "Telegram is on. Add a chat ID so alerts can be delivered.";
+    }
     return enabledFor(method)
       ? `${name} is on, but alerts are not connected yet.`
       : `${name} is off. Settings stay available, and no alert is sent.`;
@@ -312,6 +321,13 @@ export default function SettingsForm({
         <p className="alert alert-error">
           Gmail SMTP is not configured on the server. Submissions are still stored, and delivery attempts are
           recorded as failed until the Gmail account and app password for this site are set on the server.
+        </p>
+      )}
+
+      {addedMethods.includes("telegram") && telegramEnabled && !telegramReady && (
+        <p className="alert alert-error">
+          Telegram is on, but TELEGRAM_BOT_TOKEN is not set on the server. Submissions are still stored, and
+          Telegram attempts are recorded as failed until the bot token is added.
         </p>
       )}
 
@@ -416,7 +432,13 @@ export default function SettingsForm({
                 <ChannelPreview
                   name={methodMeta[openMethod].name}
                   enabled={enabledFor(openMethod)}
-                  pending={methodMeta[openMethod].pending}
+                  pending={
+                    openMethod === "telegram"
+                      ? telegramReady
+                        ? methodMeta.telegram.pending
+                        : "Telegram is switched on, but the bot token is not set on the server so nothing is sent."
+                      : methodMeta[openMethod].pending
+                  }
                   sample={sample}
                 />
               )}

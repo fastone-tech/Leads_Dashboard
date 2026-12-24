@@ -1,6 +1,7 @@
 import "server-only";
 import nodemailer from "nodemailer";
-import { smtpConfigured, smtpCredentials, type SmtpSite } from "./config";
+import { smtpConfigured, smtpCredentials, telegramConfigured, type SmtpSite } from "./config";
+import { sendTelegramMessage, telegramInquiryMessage, telegramLeadMessage } from "./telegram";
 import {
   addLog,
   getConfirmationTemplate,
@@ -11,7 +12,7 @@ import {
   getTemplate,
 } from "./store";
 import { renderTemplate } from "./template";
-import type { FogmComInquiry, Lead } from "./types";
+import type { FogmComInquiry, Lead, NotificationSettings } from "./types";
 
 function stripHeaderBreaks(value: string) {
   return value.replace(/[\r\n]+/g, " ").trim();
@@ -49,6 +50,63 @@ function htmlToText(html: string) {
     .replaceAll("&#39;", "'");
 }
 
+async function notifyTelegram(leadId: string, settings: NotificationSettings, text: string) {
+  if (!settings.addedMethods.includes("telegram")) return;
+
+  if (!settings.telegramEnabled) {
+    await addLog({
+      leadId,
+      channel: "telegram",
+      recipient: settings.telegramChatId || null,
+      status: "skipped",
+      error: "Telegram notifications are turned off.",
+    });
+    return;
+  }
+
+  if (!settings.telegramChatId) {
+    await addLog({
+      leadId,
+      channel: "telegram",
+      recipient: null,
+      status: "failed",
+      error: "Telegram chat ID is missing.",
+    });
+    return;
+  }
+
+  if (!telegramConfigured()) {
+    await addLog({
+      leadId,
+      channel: "telegram",
+      recipient: settings.telegramChatId,
+      status: "failed",
+      error: "Telegram bot token is not configured.",
+    });
+    return;
+  }
+
+  try {
+    await sendTelegramMessage(settings.telegramChatId, text);
+    await addLog({
+      leadId,
+      channel: "telegram",
+      recipient: settings.telegramChatId,
+      status: "sent",
+      error: null,
+    });
+  } catch (error) {
+    const message = error instanceof Error ? error.message : "Telegram delivery failed.";
+    await addLog({
+      leadId,
+      channel: "telegram",
+      recipient: settings.telegramChatId,
+      status: "failed",
+      error: message.slice(0, 300),
+    });
+  }
+}
+
 async function notifyPendingChannel(
   leadId: string,
   channel: "telegram" | "sms" | "whatsapp",
@@ -70,15 +128,7 @@ async function notifyPendingChannel(
 
 export async function notifyLead(lead: Lead) {
   const settings = await getSettings();
-  await notifyPendingChannel(
-    lead.id,
-    "telegram",
-    settings.addedMethods.includes("telegram"),
-    settings.telegramEnabled,
-    settings.telegramChatId,
-    "Telegram notifications are turned off.",
-    "Telegram alerts are not connected yet.",
-  );
+  await notifyTelegram(lead.id, settings, telegramLeadMessage(lead));
   await notifyPendingChannel(
     lead.id,
     "sms",
@@ -202,15 +252,7 @@ export async function notifyLead(lead: Lead) {
 export async function notifyFogmComInquiry(inquiry: FogmComInquiry) {
   const settings = await getFogmComSettings();
 
-  await notifyPendingChannel(
-    inquiry.id,
-    "telegram",
-    settings.addedMethods.includes("telegram"),
-    settings.telegramEnabled,
-    settings.telegramChatId,
-    "Telegram notifications are turned off.",
-    "Telegram alerts are not connected yet.",
-  );
+  await notifyTelegram(inquiry.id, settings, telegramInquiryMessage(inquiry));
   await notifyPendingChannel(
     inquiry.id,
     "sms",
