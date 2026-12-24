@@ -2,6 +2,7 @@ import "server-only";
 import { mkdir, readFile, rename, writeFile } from "node:fs/promises";
 import path from "node:path";
 import { randomUUID } from "node:crypto";
+import { access } from "node:fs/promises";
 import {
   DEFAULT_CONFIRMATION_TEMPLATE,
   DEFAULT_FOGM_COM_CONFIRMATION_TEMPLATE,
@@ -74,12 +75,18 @@ async function readDb(): Promise<LocalDb> {
         : parsed.fogmComSettings,
       fogmComTemplate: parsed.fogmComTemplate || { ...DEFAULT_FOGM_COM_TEMPLATE },
       fogmComConfirmationTemplate: parsed.fogmComConfirmationTemplate || { ...DEFAULT_FOGM_COM_CONFIRMATION_TEMPLATE },
-      telegramTemplate: parsed.telegramTemplate?.body
-        ? parsed.telegramTemplate
-        : { ...DEFAULT_TELEGRAM_TEMPLATE },
-      fogmComTelegramTemplate: parsed.fogmComTelegramTemplate?.body
-        ? parsed.fogmComTelegramTemplate
-        : { ...DEFAULT_FOGM_COM_TELEGRAM_TEMPLATE },
+      telegramTemplate: {
+        ...DEFAULT_TELEGRAM_TEMPLATE,
+        ...parsed.telegramTemplate,
+        body: parsed.telegramTemplate?.body || DEFAULT_TELEGRAM_TEMPLATE.body,
+        callbackBody: parsed.telegramTemplate?.callbackBody || DEFAULT_TELEGRAM_TEMPLATE.callbackBody,
+      },
+      fogmComTelegramTemplate: {
+        ...DEFAULT_FOGM_COM_TELEGRAM_TEMPLATE,
+        ...parsed.fogmComTelegramTemplate,
+        body: parsed.fogmComTelegramTemplate?.body || DEFAULT_FOGM_COM_TELEGRAM_TEMPLATE.body,
+        callbackBody: parsed.fogmComTelegramTemplate?.callbackBody || DEFAULT_FOGM_COM_TELEGRAM_TEMPLATE.callbackBody,
+      },
     };
   } catch (error) {
     if ((error as NodeJS.ErrnoException).code === "ENOENT") return emptyDb();
@@ -89,9 +96,20 @@ async function readDb(): Promise<LocalDb> {
 
 async function writeDb(db: LocalDb) {
   await mkdir(path.dirname(filePath), { recursive: true });
-  const temp = `${filePath}.${process.pid}.tmp`;
+  const temp = `${filePath}.${process.pid}.${randomUUID()}.tmp`;
   await writeFile(temp, JSON.stringify(db, null, 2), "utf8");
-  await rename(temp, filePath);
+  for (let attempt = 0; attempt < 5; attempt += 1) {
+    try {
+      await rename(temp, filePath);
+      return;
+    } catch (error) {
+      const code = (error as NodeJS.ErrnoException).code;
+      const tempExists = await access(temp).then(() => true).catch(() => false);
+      if (!tempExists) return;
+      if ((code !== "EPERM" && code !== "EEXIST" && code !== "EBUSY") || attempt === 4) throw error;
+      await new Promise((resolve) => setTimeout(resolve, 40 * (attempt + 1)));
+    }
+  }
 }
 
 function withDb<T>(fn: (db: LocalDb) => T | Promise<T>): Promise<T> {
@@ -288,16 +306,16 @@ export async function localGetFogmComTelegramTemplate(): Promise<TelegramTemplat
   return withDb((db) => db.fogmComTelegramTemplate || { ...DEFAULT_FOGM_COM_TELEGRAM_TEMPLATE });
 }
 
-export async function localSaveTelegramTemplate(body: string) {
+export async function localSaveTelegramTemplate(body: string, callbackBody: string) {
   return withDb((db) => {
-    db.telegramTemplate = { body, updatedAt: new Date().toISOString() };
+    db.telegramTemplate = { body, callbackBody, updatedAt: new Date().toISOString() };
     return db.telegramTemplate;
   });
 }
 
-export async function localSaveFogmComTelegramTemplate(body: string) {
+export async function localSaveFogmComTelegramTemplate(body: string, callbackBody: string) {
   return withDb((db) => {
-    db.fogmComTelegramTemplate = { body, updatedAt: new Date().toISOString() };
+    db.fogmComTelegramTemplate = { body, callbackBody, updatedAt: new Date().toISOString() };
     return db.fogmComTelegramTemplate;
   });
 }

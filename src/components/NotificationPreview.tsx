@@ -21,6 +21,23 @@ export const sampleLead: Lead = {
   updatedAt: "2026-12-21T05:00:00.000Z",
 };
 
+export const sampleAeCallbackLead: Lead = {
+  id: "sample-ae-callback",
+  firstName: "Aisha",
+  lastName: "Rahman",
+  email: "",
+  phone: "+971 50 000 0000",
+  country: "United Arab Emirates",
+  accountType: "Opening an account",
+  platform: "Call back",
+  notes: "Please call in the afternoon.",
+  consent: true,
+  source: "fogm.ae — Call back form",
+  status: "new",
+  createdAt: "2026-12-21T05:00:00.000Z",
+  updatedAt: "2026-12-21T05:00:00.000Z",
+};
+
 export const sampleFogmComInquiry: FogmComInquiry = {
   id: "sample-com",
   formType: "contact",
@@ -31,6 +48,21 @@ export const sampleFogmComInquiry: FogmComInquiry = {
   topic: "Opening an account",
   message: "Please call in the afternoon.",
   source: "fogm.com — Contact form",
+  status: "new",
+  createdAt: "2026-12-21T05:00:00.000Z",
+  updatedAt: "2026-12-21T05:00:00.000Z",
+};
+
+export const sampleFogmComCallback: FogmComInquiry = {
+  id: "sample-com-callback",
+  formType: "callback",
+  name: "Aisha Rahman",
+  email: "",
+  phone: "+971 50 000 0000",
+  country: "United Arab Emirates",
+  topic: "Opening an account",
+  message: "Please call in the afternoon.",
+  source: "fogm.com — Call back form",
   status: "new",
   createdAt: "2026-12-21T05:00:00.000Z",
   updatedAt: "2026-12-21T05:00:00.000Z",
@@ -166,7 +198,9 @@ export function ChannelPreview({
   const previewMeta =
     "formType" in sample
       ? `${sample.formType === "callback" ? "Call back" : "Contact"} · ${sample.topic || sample.phone}`
-      : `${sample.accountType} · ${sample.platform}`;
+      : sample.platform === "Call back"
+        ? `Call back · ${sample.accountType}`
+        : `${sample.accountType} · ${sample.platform}`;
   const renderedTelegram = telegramTemplate ? renderPlainTemplate(telegramTemplate, sample) : "";
   return (
     <div className={`telegram-preview${enabled ? "" : " is-off"}`}>
@@ -203,7 +237,15 @@ export function ChannelPreview({
         </>
       ) : (
         <div className="telegram-bubble">
-          <strong>{"formType" in sample ? "New FOGM.COM inquiry" : "New FOGM.AE account request"}</strong>
+          <strong>
+            {"formType" in sample
+              ? sample.formType === "callback"
+                ? "New FOGM.COM call back request"
+                : "New FOGM.COM contact inquiry"
+              : sample.platform === "Call back"
+                ? "New FOGM.AE call back request"
+                : "New FOGM.AE account request"}
+          </strong>
           <span>{"formType" in sample ? "Sent from: fogm.com" : "Sent from: fogm.ae"}</span>
           <span>{previewName}</span>
           <span>{sample.email || sample.phone}</span>

@@ -64,6 +64,8 @@ export const settingsSchema = z.object({
   emailEnabled: z.boolean(),
   telegramEnabled: z.boolean().optional().default(false),
   telegramChatId: text(80).optional().default(""),
+  telegramPrimaryEnabled: z.boolean().optional().default(true),
+  telegramCallbackEnabled: z.boolean().optional().default(true),
   smsEnabled: z.boolean().optional().default(false),
   smsNumber: text(40).optional().default(""),
   whatsappEnabled: z.boolean().optional().default(false),
@@ -91,6 +93,7 @@ export const templateSchema = z.object({
 
 export const telegramTemplateSchema = z.object({
   body: z.string().trim().min(1, "Enter the Telegram message.").max(4000),
+  callbackBody: z.string().trim().min(1, "Enter the call back Telegram message.").max(4000),
 });
 
 export const loginSchema = z.object({

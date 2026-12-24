@@ -10,7 +10,7 @@ Submissions are stored in Supabase. New submissions can send an email notificati
 - Submission inbox with search and status filters.
 - Detail page for every submitted field: name, email, phone, country, account type, platform, notes, consent, source, and submission time.
 - Status workflow: New, Contacted, Closed.
-- Notification methods with on/off switches. Email can send through Gmail. Telegram can send to a saved chat ID when `TELEGRAM_BOT_TOKEN` is set on the server.
+- Notification methods with on/off switches. Email can send through Gmail. Telegram can send to a saved chat ID when `TELEGRAM_BOT_TOKEN` is set on the server. Each site can edit a separate Telegram message for its main form and its call back form.
 - Email template editor for the team notification and the applicant confirmation, with placeholders such as `{{firstName}}`, `{{email}}`, `{{phone}}`, and `{{accountType}}`.
 - Delivery log showing sent, failed, and skipped notifications.
 

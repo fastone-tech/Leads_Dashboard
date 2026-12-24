@@ -19,6 +19,6 @@ export async function PUT(request: Request) {
     );
   }
 
-  await saveFogmComTelegramTemplate(parsed.data.body);
+  await saveFogmComTelegramTemplate(parsed.data.body, parsed.data.callbackBody);
   return NextResponse.json({ ok: true });
 }
