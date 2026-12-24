@@ -1,19 +1,30 @@
 import "server-only";
 import { telegramBotToken } from "./config";
-import { renderPlainTemplate } from "./template";
+import { isAeCallbackLead, renderPlainTemplate } from "./template";
 import {
   DEFAULT_FOGM_COM_TELEGRAM_TEMPLATE,
   DEFAULT_TELEGRAM_TEMPLATE,
   type FogmComInquiry,
   type Lead,
+  type TelegramTemplate,
 } from "./types";
 
-export function telegramLeadMessage(lead: Lead, template = DEFAULT_TELEGRAM_TEMPLATE.body) {
-  return renderPlainTemplate(template.trim() || DEFAULT_TELEGRAM_TEMPLATE.body, lead);
+export function telegramLeadMessage(lead: Lead, templates: TelegramTemplate = DEFAULT_TELEGRAM_TEMPLATE) {
+  const template = isAeCallbackLead(lead)
+    ? templates.callbackBody.trim() || DEFAULT_TELEGRAM_TEMPLATE.callbackBody
+    : templates.body.trim() || DEFAULT_TELEGRAM_TEMPLATE.body;
+  return renderPlainTemplate(template, lead);
 }
 
-export function telegramInquiryMessage(inquiry: FogmComInquiry, template = DEFAULT_FOGM_COM_TELEGRAM_TEMPLATE.body) {
-  return renderPlainTemplate(template.trim() || DEFAULT_FOGM_COM_TELEGRAM_TEMPLATE.body, inquiry);
+export function telegramInquiryMessage(
+  inquiry: FogmComInquiry,
+  templates: TelegramTemplate = DEFAULT_FOGM_COM_TELEGRAM_TEMPLATE,
+) {
+  const template =
+    inquiry.formType === "callback"
+      ? templates.callbackBody.trim() || DEFAULT_FOGM_COM_TELEGRAM_TEMPLATE.callbackBody
+      : templates.body.trim() || DEFAULT_FOGM_COM_TELEGRAM_TEMPLATE.body;
+  return renderPlainTemplate(template, inquiry);
 }
 
 export async function sendTelegramMessage(chatId: string, text: string) {

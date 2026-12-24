@@ -13,7 +13,7 @@ import {
   getTelegramTemplate,
   getTemplate,
 } from "./store";
-import { renderTemplate } from "./template";
+import { isAeCallbackLead, renderTemplate } from "./template";
 import type { FogmComInquiry, Lead, NotificationSettings } from "./types";
 
 function stripHeaderBreaks(value: string) {
@@ -52,7 +52,13 @@ function htmlToText(html: string) {
     .replaceAll("&#39;", "'");
 }
 
-async function notifyTelegram(leadId: string, settings: NotificationSettings, text: string) {
+async function notifyTelegram(
+  leadId: string,
+  settings: NotificationSettings,
+  text: string,
+  formEnabled: boolean,
+  formLabel: string,
+) {
   if (!settings.addedMethods.includes("telegram")) return;
 
   if (!settings.telegramEnabled) {
@@ -62,6 +68,17 @@ async function notifyTelegram(leadId: string, settings: NotificationSettings, te
       recipient: settings.telegramChatId || null,
       status: "skipped",
       error: "Telegram notifications are turned off.",
+    });
+    return;
+  }
+
+  if (!formEnabled) {
+    await addLog({
+      leadId,
+      channel: "telegram",
+      recipient: settings.telegramChatId || null,
+      status: "skipped",
+      error: `Telegram notifications for the ${formLabel} form are turned off.`,
     });
     return;
   }
@@ -131,7 +148,14 @@ async function notifyPendingChannel(
 export async function notifyLead(lead: Lead) {
   const settings = await getSettings();
   const telegramTemplate = await getTelegramTemplate();
-  await notifyTelegram(lead.id, settings, telegramLeadMessage(lead, telegramTemplate.body));
+  const callbackLead = isAeCallbackLead(lead);
+  await notifyTelegram(
+    lead.id,
+    settings,
+    telegramLeadMessage(lead, telegramTemplate),
+    callbackLead ? settings.telegramCallbackEnabled : settings.telegramPrimaryEnabled,
+    callbackLead ? "Call back" : "Open an Account",
+  );
   await notifyPendingChannel(
     lead.id,
     "sms",
@@ -256,7 +280,14 @@ export async function notifyFogmComInquiry(inquiry: FogmComInquiry) {
   const settings = await getFogmComSettings();
 
   const telegramTemplate = await getFogmComTelegramTemplate();
-  await notifyTelegram(inquiry.id, settings, telegramInquiryMessage(inquiry, telegramTemplate.body));
+  const callbackInquiry = inquiry.formType === "callback";
+  await notifyTelegram(
+    inquiry.id,
+    settings,
+    telegramInquiryMessage(inquiry, telegramTemplate),
+    callbackInquiry ? settings.telegramCallbackEnabled : settings.telegramPrimaryEnabled,
+    callbackInquiry ? "Call back" : "Contact",
+  );
   await notifyPendingChannel(
     inquiry.id,
     "sms",

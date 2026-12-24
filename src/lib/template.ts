@@ -17,6 +17,10 @@ function isFogmComInquiry(value: Lead | FogmComInquiry): value is FogmComInquiry
   return "formType" in value;
 }
 
+export function isAeCallbackLead(lead: Lead) {
+  return lead.platform === "Call back" || /call back/i.test(lead.source);
+}
+
 export function templateValues(source: Lead | FogmComInquiry): Record<string, string> {
   if (isFogmComInquiry(source)) {
     const [firstName, ...rest] = source.name.trim().split(/\s+/);
@@ -39,7 +43,7 @@ export function templateValues(source: Lead | FogmComInquiry): Record<string, st
     };
   }
 
-  const callBack = source.platform === "Call back" || /call back/i.test(source.source);
+  const callBack = isAeCallbackLead(source);
   return {
     firstName: source.firstName,
     lastName: source.lastName,

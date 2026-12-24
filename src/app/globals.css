@@ -636,6 +636,39 @@ td .sub {
   font-size: 13px;
 }
 
+.drawer-form-tabs {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 6px;
+  padding: 4px;
+  border-radius: 14px;
+  background: #e4e5e8;
+}
+
+.drawer-form-tab {
+  min-height: 36px;
+  padding: 8px 10px;
+  border: 0;
+  border-radius: 10px;
+  background: transparent;
+  color: #6d7078;
+  font: inherit;
+  font-size: 13px;
+  font-weight: 600;
+  cursor: pointer;
+}
+
+.drawer-form-tab.is-active {
+  background: #fff;
+  color: var(--ink);
+  box-shadow: 0 1px 3px rgba(18, 20, 42, 0.12), 0 0 0 1px rgba(18, 20, 42, 0.04);
+}
+
+.drawer-form-tab:focus-visible {
+  outline: 2px solid var(--brand);
+  outline-offset: 2px;
+}
+
 .telegram-placeholders {
   margin-bottom: 10px;
 }
@@ -2323,8 +2356,19 @@ html[data-theme="dark"] .board-column.is-over {
 }
 
 html[data-theme="dark"] .segmented,
-html[data-theme="dark"] .segmented-secondary {
+html[data-theme="dark"] .segmented-secondary,
+html[data-theme="dark"] .drawer-form-tabs {
   background: #262a38;
+}
+
+html[data-theme="dark"] .drawer-form-tab {
+  color: var(--muted);
+}
+
+html[data-theme="dark"] .drawer-form-tab.is-active {
+  background: #32384a;
+  color: var(--ink);
+  box-shadow: 0 1px 3px rgba(0, 0, 0, 0.35);
 }
 
 html[data-theme="dark"] .segmented-indicator {

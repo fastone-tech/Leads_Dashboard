@@ -274,6 +274,8 @@ export async function getSettings(): Promise<NotificationSettings> {
     emailEnabled: data.email_enabled,
     telegramEnabled: data.telegram_enabled,
     telegramChatId: data.telegram_chat_id,
+    telegramPrimaryEnabled: data.telegram_primary_enabled,
+    telegramCallbackEnabled: data.telegram_callback_enabled,
     smsEnabled: data.sms_enabled,
     smsNumber: data.sms_number,
     whatsappEnabled: data.whatsapp_enabled,
@@ -300,6 +302,8 @@ export async function getFogmComSettings(): Promise<NotificationSettings> {
     emailEnabled: data.email_enabled,
     telegramEnabled: data.telegram_enabled,
     telegramChatId: data.telegram_chat_id,
+    telegramPrimaryEnabled: data.telegram_primary_enabled,
+    telegramCallbackEnabled: data.telegram_callback_enabled,
     smsEnabled: data.sms_enabled,
     smsNumber: data.sms_number,
     whatsappEnabled: data.whatsapp_enabled,
@@ -321,6 +325,8 @@ export async function saveSettings(settings: Omit<NotificationSettings, "updated
       email_enabled: settings.emailEnabled,
       telegram_enabled: settings.telegramEnabled,
       telegram_chat_id: settings.telegramChatId,
+      telegram_primary_enabled: settings.telegramPrimaryEnabled,
+      telegram_callback_enabled: settings.telegramCallbackEnabled,
       sms_enabled: settings.smsEnabled,
       sms_number: settings.smsNumber,
       whatsapp_enabled: settings.whatsappEnabled,
@@ -349,6 +355,8 @@ export async function saveFogmComSettings(settings: Omit<NotificationSettings, "
       email_enabled: settings.emailEnabled,
       telegram_enabled: settings.telegramEnabled,
       telegram_chat_id: settings.telegramChatId,
+      telegram_primary_enabled: settings.telegramPrimaryEnabled,
+      telegram_callback_enabled: settings.telegramCallbackEnabled,
       sms_enabled: settings.smsEnabled,
       sms_number: settings.smsNumber,
       whatsapp_enabled: settings.whatsappEnabled,
@@ -500,31 +508,43 @@ export async function saveFogmComTemplate(
   return template;
 }
 
+function withTelegramTemplate(
+  body: string | null | undefined,
+  callbackBody: string | null | undefined,
+  updatedAt: string | null | undefined,
+  fallback: TelegramTemplate,
+): TelegramTemplate {
+  return {
+    body: body?.trim() || fallback.body,
+    callbackBody: callbackBody?.trim() || fallback.callbackBody,
+    updatedAt: updatedAt || fallback.updatedAt,
+  };
+}
+
 export async function getTelegramTemplate(): Promise<TelegramTemplate> {
   if (localEnabled()) return local.localGetTelegramTemplate();
   const supabase = createServiceClient();
   const { data, error } = await supabase
     .from("inquiry_notification_templates")
-    .select("telegram_body, updated_at")
+    .select("telegram_body, telegram_callback_body, updated_at")
     .eq("id", 1)
     .maybeSingle();
   if (error) throw new Error(error.message);
-  if (!data?.telegram_body?.trim()) return DEFAULT_TELEGRAM_TEMPLATE;
-  return { body: data.telegram_body, updatedAt: data.updated_at };
+  return withTelegramTemplate(data?.telegram_body, data?.telegram_callback_body, data?.updated_at, DEFAULT_TELEGRAM_TEMPLATE);
 }
 
-export async function saveTelegramTemplate(body: string) {
-  if (localEnabled()) return local.localSaveTelegramTemplate(body);
+export async function saveTelegramTemplate(body: string, callbackBody: string) {
+  if (localEnabled()) return local.localSaveTelegramTemplate(body, callbackBody);
   const supabase = await createUserClient();
   const { data, error } = await supabase
     .from("inquiry_notification_templates")
-    .update({ telegram_body: body, updated_at: new Date().toISOString() })
+    .update({ telegram_body: body, telegram_callback_body: callbackBody, updated_at: new Date().toISOString() })
     .eq("id", 1)
     .select("id")
     .maybeSingle();
   if (error) throw new Error(error.message);
   if (!data) throw new Error("Telegram template could not be saved.");
-  return { body, updatedAt: new Date().toISOString() };
+  return { body, callbackBody, updatedAt: new Date().toISOString() };
 }
 
 export async function getFogmComTelegramTemplate(): Promise<TelegramTemplate> {
@@ -532,16 +552,20 @@ export async function getFogmComTelegramTemplate(): Promise<TelegramTemplate> {
   const supabase = createServiceClient();
   const { data, error } = await supabase
     .from("fogm_com_notification_templates")
-    .select("telegram_body, updated_at")
+    .select("telegram_body, telegram_callback_body, updated_at")
     .eq("id", 1)
     .maybeSingle();
   if (error) throw new Error(error.message);
-  if (!data?.telegram_body?.trim()) return DEFAULT_FOGM_COM_TELEGRAM_TEMPLATE;
-  return { body: data.telegram_body, updatedAt: data.updated_at };
+  return withTelegramTemplate(
+    data?.telegram_body,
+    data?.telegram_callback_body,
+    data?.updated_at,
+    DEFAULT_FOGM_COM_TELEGRAM_TEMPLATE,
+  );
 }
 
-export async function saveFogmComTelegramTemplate(body: string) {
-  if (localEnabled()) return local.localSaveFogmComTelegramTemplate(body);
+export async function saveFogmComTelegramTemplate(body: string, callbackBody: string) {
+  if (localEnabled()) return local.localSaveFogmComTelegramTemplate(body, callbackBody);
   const supabase = await createUserClient();
   const current = await getFogmComTemplate();
   const confirmation = await getFogmComConfirmationTemplate();
@@ -554,13 +578,14 @@ export async function saveFogmComTelegramTemplate(body: string) {
       confirmation_subject: confirmation.subject,
       confirmation_body_html: confirmation.bodyHtml,
       telegram_body: body,
+      telegram_callback_body: callbackBody,
       updated_at: new Date().toISOString(),
     })
     .select("id")
     .maybeSingle();
   if (error) throw new Error(error.message);
   if (!data) throw new Error("Telegram template could not be saved.");
-  return { body, updatedAt: new Date().toISOString() };
+  return { body, callbackBody, updatedAt: new Date().toISOString() };
 }
 
 export async function listSiteLogs(site: "fogm.ae" | "fogm.com"): Promise<NotificationLog[]> {

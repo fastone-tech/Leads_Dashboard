@@ -7,9 +7,16 @@ import {
   type ExtraNotificationMethod,
   type NotificationSettings,
   type NotificationTemplate,
+  type TelegramFormTab,
   type TelegramTemplate,
 } from "@/lib/types";
-import NotificationPreview, { ChannelPreview, sampleFogmComInquiry, sampleLead } from "./NotificationPreview";
+import NotificationPreview, {
+  ChannelPreview,
+  sampleAeCallbackLead,
+  sampleFogmComCallback,
+  sampleFogmComInquiry,
+  sampleLead,
+} from "./NotificationPreview";
 
 type MethodId = "email" | ExtraNotificationMethod;
 
@@ -27,11 +34,35 @@ const leadTelegramPlaceholders = [
   "source",
 ];
 
+const leadCallbackTelegramPlaceholders = [
+  "site",
+  "form",
+  "firstName",
+  "lastName",
+  "phone",
+  "country",
+  "accountType",
+  "notes",
+  "source",
+];
+
 const inquiryTelegramPlaceholders = [
   "site",
   "form",
   "name",
   "email",
+  "phone",
+  "country",
+  "topic",
+  "message",
+  "formType",
+  "source",
+];
+
+const inquiryCallbackTelegramPlaceholders = [
+  "site",
+  "form",
+  "name",
   "phone",
   "country",
   "topic",
@@ -155,7 +186,16 @@ export default function SettingsForm({
   site?: "fogm.ae" | "fogm.com";
 }) {
   const sample = site === "fogm.com" ? sampleFogmComInquiry : sampleLead;
-  const telegramPlaceholders = site === "fogm.com" ? inquiryTelegramPlaceholders : leadTelegramPlaceholders;
+  const telegramTabs: Array<{ id: TelegramFormTab; label: string }> =
+    site === "fogm.com"
+      ? [
+          { id: "primary", label: "Contact" },
+          { id: "callback", label: "Call back" },
+        ]
+      : [
+          { id: "primary", label: "Open an Account" },
+          { id: "callback", label: "Call back" },
+        ];
   const router = useRouter();
   const titleId = useId();
   const closeRef = useRef<HTMLButtonElement>(null);
@@ -163,7 +203,11 @@ export default function SettingsForm({
   const [emailEnabled, setEmailEnabled] = useState(settings.emailEnabled);
   const [telegramEnabled, setTelegramEnabled] = useState(settings.telegramEnabled);
   const [telegramChatId, setTelegramChatId] = useState(settings.telegramChatId);
+  const [telegramPrimaryEnabled, setTelegramPrimaryEnabled] = useState(settings.telegramPrimaryEnabled);
+  const [telegramCallbackEnabled, setTelegramCallbackEnabled] = useState(settings.telegramCallbackEnabled);
+  const [telegramFormTab, setTelegramFormTab] = useState<TelegramFormTab>("primary");
   const [telegramBody, setTelegramBody] = useState(telegramTemplate.body);
+  const [telegramCallbackBody, setTelegramCallbackBody] = useState(telegramTemplate.callbackBody);
   const [smsEnabled, setSmsEnabled] = useState(settings.smsEnabled);
   const [smsNumber, setSmsNumber] = useState(settings.smsNumber);
   const [whatsappEnabled, setWhatsappEnabled] = useState(settings.whatsappEnabled);
@@ -208,6 +252,8 @@ export default function SettingsForm({
       emailEnabled,
       telegramEnabled,
       telegramChatId: telegramChatId.trim(),
+      telegramPrimaryEnabled,
+      telegramCallbackEnabled,
       smsEnabled,
       smsNumber: smsNumber.trim(),
       whatsappEnabled,
@@ -312,7 +358,7 @@ export default function SettingsForm({
         const response = await fetch(telegramTemplateEndpoint, {
           method: "PUT",
           headers: { "Content-Type": "application/json" },
-          body: JSON.stringify({ body: telegramBody }),
+          body: JSON.stringify({ body: telegramBody, callbackBody: telegramCallbackBody }),
         });
         const data = await response.json().catch(() => ({}));
         if (!response.ok) {
@@ -354,6 +400,37 @@ export default function SettingsForm({
   const drawerOff = openMethod ? !enabledFor(openMethod) : false;
   const extraValue =
     openMethod === "telegram" ? telegramChatId : openMethod === "sms" ? smsNumber : whatsappNumber;
+  const telegramSample =
+    telegramFormTab === "callback" ? (site === "fogm.com" ? sampleFogmComCallback : sampleAeCallbackLead) : sample;
+  const telegramPlaceholders =
+    telegramFormTab === "callback"
+      ? site === "fogm.com"
+        ? inquiryCallbackTelegramPlaceholders
+        : leadCallbackTelegramPlaceholders
+      : site === "fogm.com"
+        ? inquiryTelegramPlaceholders
+        : leadTelegramPlaceholders;
+  const telegramFormEnabled = telegramFormTab === "callback" ? telegramCallbackEnabled : telegramPrimaryEnabled;
+  const telegramFormLabel = telegramTabs.find((tab) => tab.id === telegramFormTab)?.label || "this";
+
+  async function toggleTelegramForm(next: boolean) {
+    const previous = telegramFormEnabled;
+    if (telegramFormTab === "callback") setTelegramCallbackEnabled(next);
+    else setTelegramPrimaryEnabled(next);
+    setError("");
+    try {
+      await persist(
+        snapshot({
+          telegramPrimaryEnabled: telegramFormTab === "primary" ? next : telegramPrimaryEnabled,
+          telegramCallbackEnabled: telegramFormTab === "callback" ? next : telegramCallbackEnabled,
+        }),
+      );
+    } catch (saveError) {
+      if (telegramFormTab === "callback") setTelegramCallbackEnabled(previous);
+      else setTelegramPrimaryEnabled(previous);
+      setError(saveError instanceof Error ? saveError.message : "Settings could not be saved.");
+    }
+  }
 
   function setExtraValue(value: string) {
     if (openMethod === "telegram") setTelegramChatId(value);
@@ -475,21 +552,70 @@ export default function SettingsForm({
                   sample={sample}
                 />
               ) : (
-                <ChannelPreview
-                  name={methodMeta[openMethod].name}
-                  enabled={enabledFor(openMethod)}
-                  pending={
-                    openMethod === "telegram"
-                      ? telegramReady
-                        ? methodMeta.telegram.pending
-                        : "Telegram is switched on, but the bot token is not set on the server so nothing is sent."
-                      : methodMeta[openMethod].pending
-                  }
-                  sample={sample}
-                  telegramTemplate={openMethod === "telegram" ? telegramBody : undefined}
-                  onTelegramTemplateChange={openMethod === "telegram" ? setTelegramBody : undefined}
-                  placeholders={openMethod === "telegram" ? telegramPlaceholders : undefined}
-                />
+                <>
+                  {openMethod === "telegram" && (
+                    <div className="drawer-form-tabs" role="tablist" aria-label="Telegram form">
+                      {telegramTabs.map((tab) => (
+                        <button
+                          key={tab.id}
+                          className={`drawer-form-tab${telegramFormTab === tab.id ? " is-active" : ""}`}
+                          type="button"
+                          role="tab"
+                          aria-selected={telegramFormTab === tab.id}
+                          onClick={() => setTelegramFormTab(tab.id)}
+                        >
+                          {tab.label}
+                        </button>
+                      ))}
+                    </div>
+                  )}
+                  <ChannelPreview
+                    name={methodMeta[openMethod].name}
+                    enabled={enabledFor(openMethod) && (openMethod !== "telegram" || telegramFormEnabled)}
+                    pending={
+                      openMethod === "telegram"
+                        ? telegramReady
+                          ? telegramFormEnabled
+                            ? `A Telegram alert is sent to this chat ID when a new ${telegramFormLabel} request arrives.`
+                            : `Telegram is on, but ${telegramFormLabel} alerts are turned off.`
+                          : "Telegram is switched on, but the bot token is not set on the server so nothing is sent."
+                        : methodMeta[openMethod].pending
+                    }
+                    sample={openMethod === "telegram" ? telegramSample : sample}
+                    telegramTemplate={
+                      openMethod === "telegram"
+                        ? telegramFormTab === "callback"
+                          ? telegramCallbackBody
+                          : telegramBody
+                        : undefined
+                    }
+                    onTelegramTemplateChange={
+                      openMethod === "telegram"
+                        ? telegramFormTab === "callback"
+                          ? setTelegramCallbackBody
+                          : setTelegramBody
+                        : undefined
+                    }
+                    placeholders={openMethod === "telegram" ? telegramPlaceholders : undefined}
+                  />
+                  {openMethod === "telegram" && (
+                    <div className="drawer-toggle">
+                      <div>
+                        <strong>Send {telegramFormLabel} alerts</strong>
+                        <span>
+                          {telegramFormEnabled
+                            ? `Telegram is sent when a new ${telegramFormLabel} request arrives.`
+                            : `${telegramFormLabel} requests will not send a Telegram alert.`}
+                        </span>
+                      </div>
+                      <MethodSwitch
+                        checked={telegramFormEnabled}
+                        label={`${telegramFormEnabled ? "Turn off" : "Turn on"} ${telegramFormLabel} Telegram notifications`}
+                        onChange={(next) => toggleTelegramForm(next)}
+                      />
+                    </div>
+                  )}
+                </>
               )}
 
               <div className="drawer-toggle">

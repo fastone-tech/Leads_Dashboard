@@ -40,6 +40,8 @@ export type NotificationSettings = {
   emailEnabled: boolean;
   telegramEnabled: boolean;
   telegramChatId: string;
+  telegramPrimaryEnabled: boolean;
+  telegramCallbackEnabled: boolean;
   smsEnabled: boolean;
   smsNumber: string;
   whatsappEnabled: boolean;
@@ -61,8 +63,11 @@ export type TemplateKind = "team" | "confirmation";
 
 export type TelegramTemplate = {
   body: string;
+  callbackBody: string;
   updatedAt: string;
 };
+
+export type TelegramFormTab = "primary" | "callback";
 
 export type NotificationLog = {
   id: string;
@@ -288,15 +293,31 @@ Country: {{country}}
 Account type: {{accountType}}
 Platform: {{platform}}
 Notes: {{notes}}`,
+  callbackBody: `New FOGM.AE call back request
+Sent from: {{site}}
+Form: {{form}}
+Name: {{firstName}} {{lastName}}
+Phone: {{phone}}
+Country: {{country}}
+Topic: {{accountType}}
+Notes: {{notes}}`,
   updatedAt: new Date(0).toISOString(),
 };
 
 export const DEFAULT_FOGM_COM_TELEGRAM_TEMPLATE: TelegramTemplate = {
-  body: `New FOGM.COM inquiry
+  body: `New FOGM.COM contact inquiry
 Sent from: {{site}}
 Form: {{form}}
 Name: {{name}}
 Email: {{email}}
+Phone: {{phone}}
+Country: {{country}}
+Topic: {{topic}}
+Message: {{message}}`,
+  callbackBody: `New FOGM.COM call back request
+Sent from: {{site}}
+Form: {{form}}
+Name: {{name}}
 Phone: {{phone}}
 Country: {{country}}
 Topic: {{topic}}
@@ -310,6 +331,8 @@ export const DEFAULT_SETTINGS: NotificationSettings = {
   emailEnabled: true,
   telegramEnabled: false,
   telegramChatId: "",
+  telegramPrimaryEnabled: true,
+  telegramCallbackEnabled: true,
   smsEnabled: false,
   smsNumber: "",
   whatsappEnabled: false,
@@ -331,6 +354,8 @@ export function normalizeSettings(settings: Partial<NotificationSettings> | null
     emailEnabled: settings?.emailEnabled ?? DEFAULT_SETTINGS.emailEnabled,
     telegramEnabled: settings?.telegramEnabled ?? DEFAULT_SETTINGS.telegramEnabled,
     telegramChatId: settings?.telegramChatId ?? DEFAULT_SETTINGS.telegramChatId,
+    telegramPrimaryEnabled: settings?.telegramPrimaryEnabled ?? DEFAULT_SETTINGS.telegramPrimaryEnabled,
+    telegramCallbackEnabled: settings?.telegramCallbackEnabled ?? DEFAULT_SETTINGS.telegramCallbackEnabled,
     smsEnabled: settings?.smsEnabled ?? DEFAULT_SETTINGS.smsEnabled,
     smsNumber: settings?.smsNumber ?? DEFAULT_SETTINGS.smsNumber,
     whatsappEnabled: settings?.whatsappEnabled ?? DEFAULT_SETTINGS.whatsappEnabled,
