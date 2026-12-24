@@ -9,7 +9,7 @@ export default async function FogmComConfigurationPage() {
   return (
     <SettingsForm
       settings={settings}
-      smtpReady={smtpConfigured()}
+      smtpReady={smtpConfigured("fogm.com")}
       template={template}
       settingsEndpoint="/api/admin/fogm-com/settings"
       site="fogm.com"

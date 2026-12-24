@@ -2,9 +2,11 @@ import { NextResponse } from "next/server";
 import { notifyFogmComInquiry } from "@/lib/email";
 import {
   enforceIngestRateLimit,
+  enforceOneSubmissionPerIp,
   handlePublicOptions,
   readPublicJson,
   rejectDisallowedOrigin,
+  rejectInvalidCaptcha,
 } from "@/lib/public-ingest";
 import { insertFogmComContact } from "@/lib/store";
 import { fogmComContactSchema } from "@/lib/validation";
@@ -36,8 +38,14 @@ export async function POST(request: Request) {
   }
 
   try {
+    const captchaRejected = await rejectInvalidCaptcha(request, parsed.data.captchaToken, headers);
+    if (captchaRejected) return captchaRejected;
+
     const limited = await enforceIngestRateLimit(request, "ingest-com-contact", headers);
     if (limited) return limited;
+
+    const alreadySubmitted = await enforceOneSubmissionPerIp(request, "ingest-com-contact", headers);
+    if (alreadySubmitted) return alreadySubmitted;
 
     const inquiry = await insertFogmComContact(parsed.data);
     try {

@@ -71,9 +71,9 @@ function CardSummary({ lead, title }: { lead: Lead; title?: React.ReactNode }) {
           <time dateTime={lead.createdAt}>{formatWhen(lead.createdAt)}</time>
         </span>
       </div>
-      <h3>{title ?? `${lead.firstName} ${lead.lastName}`}</h3>
+      <h3>{title ?? `${lead.firstName} ${lead.lastName}`.trim()}</h3>
       <p className="lead-card-contact">
-        {lead.email}
+        {lead.email || "No email"}
         <span aria-hidden="true"> · </span>
         {lead.phone}
       </p>
@@ -388,14 +388,14 @@ export default function LeadBoard({
                                 setSelectedId(lead.id);
                               }}
                             >
-                              {lead.firstName} {lead.lastName}
+                              {`${lead.firstName} ${lead.lastName}`.trim()}
                             </button>
                           }
                         />
                         <CardFooter>
                           <RoundedSelect
                             value={lead.status}
-                            label={`Status for ${lead.firstName} ${lead.lastName}`}
+                            label={`Status for ${`${lead.firstName} ${lead.lastName}`.trim()}`}
                             options={columns.map((item) => ({
                               value: item.status,
                               label: item.title,
@@ -439,14 +439,18 @@ export default function LeadBoard({
 
       {selectedLead && (
         <SubmissionDrawer
-          title={`${selectedLead.firstName} ${selectedLead.lastName}`}
+          title={`${selectedLead.firstName} ${selectedLead.lastName}`.trim()}
           status={selectedLead.status}
           statusId={selectedLead.id}
           statusEndpoint={`/api/admin/leads/${selectedLead.id}`}
           rows={[
             { label: "First name", value: selectedLead.firstName },
             { label: "Last name", value: selectedLead.lastName },
-            { label: "Email", value: selectedLead.email, href: `mailto:${selectedLead.email}` },
+            {
+              label: "Email",
+              value: selectedLead.email || "No email",
+              href: selectedLead.email ? `mailto:${selectedLead.email}` : undefined,
+            },
             {
               label: "Phone",
               value: selectedLead.phone,

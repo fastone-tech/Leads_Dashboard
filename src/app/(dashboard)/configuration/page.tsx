@@ -6,5 +6,5 @@ export const dynamic = "force-dynamic";
 
 export default async function ConfigurationPage() {
   const [settings, template] = await Promise.all([getSettings(), getTemplate()]);
-  return <SettingsForm settings={settings} smtpReady={smtpConfigured()} template={template} />;
+  return <SettingsForm settings={settings} smtpReady={smtpConfigured("fogm.ae")} template={template} />;
 }
