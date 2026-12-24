@@ -5,8 +5,10 @@ import * as local from "./local-store";
 import {
   DEFAULT_CONFIRMATION_TEMPLATE,
   DEFAULT_FOGM_COM_CONFIRMATION_TEMPLATE,
+  DEFAULT_FOGM_COM_TELEGRAM_TEMPLATE,
   DEFAULT_FOGM_COM_TEMPLATE,
   DEFAULT_SETTINGS,
+  DEFAULT_TELEGRAM_TEMPLATE,
   DEFAULT_TEMPLATE,
   LEGACY_DEFAULT_BODY,
   normalizeSettings,
@@ -16,6 +18,7 @@ import {
   type NotificationLog,
   type NotificationSettings,
   type NotificationTemplate,
+  type TelegramTemplate,
   type TemplateKind,
 } from "./types";
 import type { AeCallbackInput, FogmComCallbackInput, FogmComContactInput, LeadInput } from "./validation";
@@ -144,7 +147,7 @@ export async function insertAeCallback(input: AeCallbackInput): Promise<Lead> {
     consent: true,
     company: input.company,
     captchaToken: input.captchaToken,
-    source: "FOGM website — Call back form",
+    source: "fogm.ae — Call back form",
   };
   return insertLead(leadInput);
 }
@@ -195,7 +198,7 @@ export async function insertFogmComContact(input: FogmComContactInput): Promise<
       country: input.country,
       topic: input.topic,
       message: input.message,
-      source: "FOGM.COM website — Contact form",
+      source: "fogm.com — Contact form",
     })
     .select("*")
     .single();
@@ -216,7 +219,7 @@ export async function insertFogmComCallback(input: FogmComCallbackInput): Promis
       country: input.country,
       topic: input.topic,
       message: input.message || "Call back requested.",
-      source: "FOGM.COM website — Call back form",
+      source: "fogm.com — Call back form",
     })
     .select("*")
     .single();
@@ -495,6 +498,69 @@ export async function saveFogmComTemplate(
   if (error) throw new Error(error.message);
   if (!data) throw new Error("Template could not be saved.");
   return template;
+}
+
+export async function getTelegramTemplate(): Promise<TelegramTemplate> {
+  if (localEnabled()) return local.localGetTelegramTemplate();
+  const supabase = createServiceClient();
+  const { data, error } = await supabase
+    .from("inquiry_notification_templates")
+    .select("telegram_body, updated_at")
+    .eq("id", 1)
+    .maybeSingle();
+  if (error) throw new Error(error.message);
+  if (!data?.telegram_body?.trim()) return DEFAULT_TELEGRAM_TEMPLATE;
+  return { body: data.telegram_body, updatedAt: data.updated_at };
+}
+
+export async function saveTelegramTemplate(body: string) {
+  if (localEnabled()) return local.localSaveTelegramTemplate(body);
+  const supabase = await createUserClient();
+  const { data, error } = await supabase
+    .from("inquiry_notification_templates")
+    .update({ telegram_body: body, updated_at: new Date().toISOString() })
+    .eq("id", 1)
+    .select("id")
+    .maybeSingle();
+  if (error) throw new Error(error.message);
+  if (!data) throw new Error("Telegram template could not be saved.");
+  return { body, updatedAt: new Date().toISOString() };
+}
+
+export async function getFogmComTelegramTemplate(): Promise<TelegramTemplate> {
+  if (localEnabled()) return local.localGetFogmComTelegramTemplate();
+  const supabase = createServiceClient();
+  const { data, error } = await supabase
+    .from("fogm_com_notification_templates")
+    .select("telegram_body, updated_at")
+    .eq("id", 1)
+    .maybeSingle();
+  if (error) throw new Error(error.message);
+  if (!data?.telegram_body?.trim()) return DEFAULT_FOGM_COM_TELEGRAM_TEMPLATE;
+  return { body: data.telegram_body, updatedAt: data.updated_at };
+}
+
+export async function saveFogmComTelegramTemplate(body: string) {
+  if (localEnabled()) return local.localSaveFogmComTelegramTemplate(body);
+  const supabase = await createUserClient();
+  const current = await getFogmComTemplate();
+  const confirmation = await getFogmComConfirmationTemplate();
+  const { data, error } = await supabase
+    .from("fogm_com_notification_templates")
+    .upsert({
+      id: 1,
+      subject: current.subject,
+      body_html: current.bodyHtml,
+      confirmation_subject: confirmation.subject,
+      confirmation_body_html: confirmation.bodyHtml,
+      telegram_body: body,
+      updated_at: new Date().toISOString(),
+    })
+    .select("id")
+    .maybeSingle();
+  if (error) throw new Error(error.message);
+  if (!data) throw new Error("Telegram template could not be saved.");
+  return { body, updatedAt: new Date().toISOString() };
 }
 
 export async function listSiteLogs(site: "fogm.ae" | "fogm.com"): Promise<NotificationLog[]> {

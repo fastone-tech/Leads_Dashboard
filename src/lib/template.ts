@@ -30,6 +30,8 @@ export function templateValues(source: Lead | FogmComInquiry): Record<string, st
       topic: source.topic || "—",
       message: source.message || "—",
       formType: source.formType === "callback" ? "Call back" : "Contact",
+      form: source.formType === "callback" ? "Call back form" : "Contact form",
+      site: "fogm.com",
       notes: source.message || "—",
       submittedAt: new Date(source.createdAt).toLocaleString("en-GB", { timeZone: "Asia/Dubai" }),
       status: source.status,
@@ -37,6 +39,7 @@ export function templateValues(source: Lead | FogmComInquiry): Record<string, st
     };
   }
 
+  const callBack = source.platform === "Call back" || /call back/i.test(source.source);
   return {
     firstName: source.firstName,
     lastName: source.lastName,
@@ -45,6 +48,8 @@ export function templateValues(source: Lead | FogmComInquiry): Record<string, st
     country: source.country,
     accountType: source.accountType,
     platform: source.platform,
+    form: callBack ? "Call back form" : "Open an Account form",
+    site: "fogm.ae",
     notes: source.notes || "—",
     submittedAt: new Date(source.createdAt).toLocaleString("en-GB", { timeZone: "Asia/Dubai" }),
     status: source.status,
@@ -59,4 +64,10 @@ export function renderTemplate(template: string, source: Lead | FogmComInquiry, 
     const value = values[key] ?? "";
     return html ? escapeHtml(value) : stripHeaderBreaks(value);
   });
+}
+
+export function renderPlainTemplate(template: string, source: Lead | FogmComInquiry) {
+  const values = templateValues(source);
+
+  return template.replace(/\{\{\s*([a-zA-Z]+)\s*\}\}/g, (_, key: string) => values[key] ?? "").trim();
 }

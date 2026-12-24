@@ -1,7 +1,7 @@
 "use client";
 
 import { useRef } from "react";
-import { escapeHtml, renderTemplate } from "@/lib/template";
+import { escapeHtml, renderPlainTemplate, renderTemplate } from "@/lib/template";
 import type { FogmComInquiry, Lead, NotificationTemplate } from "@/lib/types";
 
 export const sampleLead: Lead = {
@@ -15,7 +15,7 @@ export const sampleLead: Lead = {
   platform: "MetaTrader 5",
   notes: "Please call in the afternoon.",
   consent: true,
-  source: "FOGM website — Open an Account form",
+  source: "fogm.ae — Open an Account form",
   status: "new",
   createdAt: "2026-12-21T05:00:00.000Z",
   updatedAt: "2026-12-21T05:00:00.000Z",
@@ -30,7 +30,7 @@ export const sampleFogmComInquiry: FogmComInquiry = {
   country: "United Arab Emirates",
   topic: "Opening an account",
   message: "Please call in the afternoon.",
-  source: "FOGM.COM website — Contact form",
+  source: "fogm.com — Contact form",
   status: "new",
   createdAt: "2026-12-21T05:00:00.000Z",
   updatedAt: "2026-12-21T05:00:00.000Z",
@@ -150,17 +150,24 @@ export function ChannelPreview({
   enabled,
   pending,
   sample = sampleLead,
+  telegramTemplate,
+  onTelegramTemplateChange,
+  placeholders,
 }: {
   name: string;
   enabled: boolean;
   pending: string;
   sample?: Lead | FogmComInquiry;
+  telegramTemplate?: string;
+  onTelegramTemplateChange?: (value: string) => void;
+  placeholders?: string[];
 }) {
   const previewName = "formType" in sample ? sample.name : `${sample.firstName} ${sample.lastName}`;
   const previewMeta =
     "formType" in sample
       ? `${sample.formType === "callback" ? "Call back" : "Contact"} · ${sample.topic || sample.phone}`
       : `${sample.accountType} · ${sample.platform}`;
+  const renderedTelegram = telegramTemplate ? renderPlainTemplate(telegramTemplate, sample) : "";
   return (
     <div className={`telegram-preview${enabled ? "" : " is-off"}`}>
       <div className="telegram-preview-head">
@@ -169,12 +176,40 @@ export function ChannelPreview({
           {enabled ? `${name} on` : `${name} off`}
         </span>
       </div>
-      <div className="telegram-bubble">
-        <strong>{"formType" in sample ? "New FOGM.COM inquiry" : "New FOGM account request"}</strong>
-        <span>{previewName}</span>
-        <span>{sample.email || sample.phone}</span>
-        <span>{previewMeta}</span>
-      </div>
+      {telegramTemplate !== undefined && onTelegramTemplateChange ? (
+        <>
+          {placeholders && placeholders.length > 0 && (
+            <div className="placeholders telegram-placeholders">
+              {placeholders.map((item) => (
+                <code key={item}>{`{{${item}}}`}</code>
+              ))}
+            </div>
+          )}
+          <label className="field telegram-template-field">
+            Message
+            <textarea
+              className="telegram-template-input"
+              value={telegramTemplate}
+              maxLength={4000}
+              onChange={(event) => onTelegramTemplateChange(event.target.value)}
+            />
+            <span className="hint">Edit the Telegram message. Placeholders are filled in when a request arrives.</span>
+          </label>
+          <div className="telegram-bubble telegram-bubble-preview">
+            {renderedTelegram.split("\n").map((line, index) =>
+              index === 0 ? <strong key={`${line}-${index}`}>{line}</strong> : <span key={`${line}-${index}`}>{line}</span>,
+            )}
+          </div>
+        </>
+      ) : (
+        <div className="telegram-bubble">
+          <strong>{"formType" in sample ? "New FOGM.COM inquiry" : "New FOGM.AE account request"}</strong>
+          <span>{"formType" in sample ? "Sent from: fogm.com" : "Sent from: fogm.ae"}</span>
+          <span>{previewName}</span>
+          <span>{sample.email || sample.phone}</span>
+          <span>{previewMeta}</span>
+        </div>
+      )}
       <p className="hint">
         {enabled ? pending : `${name} is off. The preview and settings stay visible, and no alert is sent.`}
       </p>

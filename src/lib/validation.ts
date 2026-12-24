@@ -19,7 +19,7 @@ export const leadInputSchema = z.object({
   consent: z.literal(true, { error: "Please confirm you agree to be contacted." }),
   company: z.string().max(200).optional().default(""),
   captchaToken: z.string().trim().max(4000).optional().default(""),
-  source: text(120).optional().default("FOGM website — Open an Account form"),
+  source: text(120).optional().default("fogm.ae — Open an Account form"),
 });
 
 export type LeadInput = z.infer<typeof leadInputSchema>;
@@ -87,6 +87,10 @@ export const templateSchema = z.object({
   kind: z.enum(["team", "confirmation"]).optional().default("team"),
   subject: text(200).pipe(z.string().min(1, "Enter a subject.")),
   bodyHtml: z.string().trim().min(1, "Enter the email body.").max(20000),
+});
+
+export const telegramTemplateSchema = z.object({
+  body: z.string().trim().min(1, "Enter the Telegram message.").max(4000),
 });
 
 export const loginSchema = z.object({

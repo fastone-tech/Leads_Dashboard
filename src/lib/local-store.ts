@@ -5,8 +5,10 @@ import { randomUUID } from "node:crypto";
 import {
   DEFAULT_CONFIRMATION_TEMPLATE,
   DEFAULT_FOGM_COM_CONFIRMATION_TEMPLATE,
+  DEFAULT_FOGM_COM_TELEGRAM_TEMPLATE,
   DEFAULT_FOGM_COM_TEMPLATE,
   DEFAULT_SETTINGS,
+  DEFAULT_TELEGRAM_TEMPLATE,
   DEFAULT_TEMPLATE,
   normalizeSettings,
   type FogmComInquiry,
@@ -15,6 +17,7 @@ import {
   type NotificationLog,
   type NotificationSettings,
   type NotificationTemplate,
+  type TelegramTemplate,
 } from "./types";
 import type { FogmComCallbackInput, FogmComContactInput, LeadInput } from "./validation";
 
@@ -29,6 +32,8 @@ type LocalDb = {
   confirmationTemplate: NotificationTemplate;
   fogmComTemplate: NotificationTemplate;
   fogmComConfirmationTemplate: NotificationTemplate;
+  telegramTemplate: TelegramTemplate;
+  fogmComTelegramTemplate: TelegramTemplate;
   logs: NotificationLog[];
   rateLimits: Record<string, RateLimit>;
 };
@@ -46,6 +51,8 @@ function emptyDb(): LocalDb {
     confirmationTemplate: { ...DEFAULT_CONFIRMATION_TEMPLATE },
     fogmComTemplate: { ...DEFAULT_FOGM_COM_TEMPLATE },
     fogmComConfirmationTemplate: { ...DEFAULT_FOGM_COM_CONFIRMATION_TEMPLATE },
+    telegramTemplate: { ...DEFAULT_TELEGRAM_TEMPLATE },
+    fogmComTelegramTemplate: { ...DEFAULT_FOGM_COM_TELEGRAM_TEMPLATE },
     logs: [],
     rateLimits: {},
   };
@@ -67,6 +74,12 @@ async function readDb(): Promise<LocalDb> {
         : parsed.fogmComSettings,
       fogmComTemplate: parsed.fogmComTemplate || { ...DEFAULT_FOGM_COM_TEMPLATE },
       fogmComConfirmationTemplate: parsed.fogmComConfirmationTemplate || { ...DEFAULT_FOGM_COM_CONFIRMATION_TEMPLATE },
+      telegramTemplate: parsed.telegramTemplate?.body
+        ? parsed.telegramTemplate
+        : { ...DEFAULT_TELEGRAM_TEMPLATE },
+      fogmComTelegramTemplate: parsed.fogmComTelegramTemplate?.body
+        ? parsed.fogmComTelegramTemplate
+        : { ...DEFAULT_FOGM_COM_TELEGRAM_TEMPLATE },
     };
   } catch (error) {
     if ((error as NodeJS.ErrnoException).code === "ENOENT") return emptyDb();
@@ -163,7 +176,7 @@ export async function localInsertFogmComContact(input: FogmComContactInput): Pro
       country: input.country,
       topic: input.topic,
       message: input.message,
-      source: "FOGM.COM website — Contact form",
+      source: "fogm.com — Contact form",
     }),
   );
 }
@@ -178,7 +191,7 @@ export async function localInsertFogmComCallback(input: FogmComCallbackInput): P
       country: input.country,
       topic: input.topic,
       message: input.message || "Call back requested.",
-      source: "FOGM.COM website — Call back form",
+      source: "fogm.com — Call back form",
     }),
   );
 }
@@ -264,6 +277,28 @@ export async function localSaveFogmComConfirmationTemplate(template: Pick<Notifi
   return withDb((db) => {
     db.fogmComConfirmationTemplate = { ...template, updatedAt: new Date().toISOString() };
     return db.fogmComConfirmationTemplate;
+  });
+}
+
+export async function localGetTelegramTemplate(): Promise<TelegramTemplate> {
+  return withDb((db) => db.telegramTemplate || { ...DEFAULT_TELEGRAM_TEMPLATE });
+}
+
+export async function localGetFogmComTelegramTemplate(): Promise<TelegramTemplate> {
+  return withDb((db) => db.fogmComTelegramTemplate || { ...DEFAULT_FOGM_COM_TELEGRAM_TEMPLATE });
+}
+
+export async function localSaveTelegramTemplate(body: string) {
+  return withDb((db) => {
+    db.telegramTemplate = { body, updatedAt: new Date().toISOString() };
+    return db.telegramTemplate;
+  });
+}
+
+export async function localSaveFogmComTelegramTemplate(body: string) {
+  return withDb((db) => {
+    db.fogmComTelegramTemplate = { body, updatedAt: new Date().toISOString() };
+    return db.fogmComTelegramTemplate;
   });
 }
 

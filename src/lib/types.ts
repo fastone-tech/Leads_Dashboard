@@ -59,6 +59,11 @@ export type NotificationTemplate = {
 
 export type TemplateKind = "team" | "confirmation";
 
+export type TelegramTemplate = {
+  body: string;
+  updatedAt: string;
+};
+
 export type NotificationLog = {
   id: string;
   leadId: string | null;
@@ -269,6 +274,33 @@ export const DEFAULT_FOGM_COM_CONFIRMATION_TEMPLATE: NotificationTemplate = {
     </td>
   </tr>
 </table>`,
+  updatedAt: new Date(0).toISOString(),
+};
+
+export const DEFAULT_TELEGRAM_TEMPLATE: TelegramTemplate = {
+  body: `New FOGM.AE account request
+Sent from: {{site}}
+Form: {{form}}
+Name: {{firstName}} {{lastName}}
+Email: {{email}}
+Phone: {{phone}}
+Country: {{country}}
+Account type: {{accountType}}
+Platform: {{platform}}
+Notes: {{notes}}`,
+  updatedAt: new Date(0).toISOString(),
+};
+
+export const DEFAULT_FOGM_COM_TELEGRAM_TEMPLATE: TelegramTemplate = {
+  body: `New FOGM.COM inquiry
+Sent from: {{site}}
+Form: {{form}}
+Name: {{name}}
+Email: {{email}}
+Phone: {{phone}}
+Country: {{country}}
+Topic: {{topic}}
+Message: {{message}}`,
   updatedAt: new Date(0).toISOString(),
 };
 

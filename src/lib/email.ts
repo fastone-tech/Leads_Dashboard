@@ -7,8 +7,10 @@ import {
   getConfirmationTemplate,
   getFogmComConfirmationTemplate,
   getFogmComSettings,
+  getFogmComTelegramTemplate,
   getFogmComTemplate,
   getSettings,
+  getTelegramTemplate,
   getTemplate,
 } from "./store";
 import { renderTemplate } from "./template";
@@ -128,7 +130,8 @@ async function notifyPendingChannel(
 
 export async function notifyLead(lead: Lead) {
   const settings = await getSettings();
-  await notifyTelegram(lead.id, settings, telegramLeadMessage(lead));
+  const telegramTemplate = await getTelegramTemplate();
+  await notifyTelegram(lead.id, settings, telegramLeadMessage(lead, telegramTemplate.body));
   await notifyPendingChannel(
     lead.id,
     "sms",
@@ -252,7 +255,8 @@ export async function notifyLead(lead: Lead) {
 export async function notifyFogmComInquiry(inquiry: FogmComInquiry) {
   const settings = await getFogmComSettings();
 
-  await notifyTelegram(inquiry.id, settings, telegramInquiryMessage(inquiry));
+  const telegramTemplate = await getFogmComTelegramTemplate();
+  await notifyTelegram(inquiry.id, settings, telegramInquiryMessage(inquiry, telegramTemplate.body));
   await notifyPendingChannel(
     inquiry.id,
     "sms",

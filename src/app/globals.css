@@ -636,6 +636,26 @@ td .sub {
   font-size: 13px;
 }
 
+.telegram-placeholders {
+  margin-bottom: 10px;
+}
+
+.telegram-template-field {
+  margin-bottom: 12px;
+}
+
+.telegram-template-input {
+  min-height: 180px;
+  resize: vertical;
+  font-family: inherit;
+  white-space: pre-wrap;
+}
+
+.telegram-bubble-preview {
+  max-width: 100%;
+  white-space: pre-wrap;
+}
+
 .telegram-preview .hint {
   margin: 10px 0 0;
 }
