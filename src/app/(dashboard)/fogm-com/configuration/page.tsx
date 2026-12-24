@@ -1,5 +1,5 @@
 import SettingsForm from "@/components/SettingsForm";
-import { smtpConfigured } from "@/lib/config";
+import { smtpConfigured, telegramConfigured } from "@/lib/config";
 import { getFogmComSettings, getFogmComTemplate } from "@/lib/store";
 
 export const dynamic = "force-dynamic";
@@ -10,6 +10,7 @@ export default async function FogmComConfigurationPage() {
     <SettingsForm
       settings={settings}
       smtpReady={smtpConfigured("fogm.com")}
+      telegramReady={telegramConfigured()}
       template={template}
       settingsEndpoint="/api/admin/fogm-com/settings"
       site="fogm.com"

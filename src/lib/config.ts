@@ -47,3 +47,11 @@ export function smtpConfigured(site: SmtpSite) {
   const credentials = smtpCredentials(site);
   return Boolean(credentials.user && credentials.pass);
 }
+
+export function telegramBotToken() {
+  return (process.env.TELEGRAM_BOT_TOKEN || "").trim();
+}
+
+export function telegramConfigured() {
+  return Boolean(telegramBotToken());
+}
